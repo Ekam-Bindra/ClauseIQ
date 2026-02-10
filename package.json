@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "test:live": "RUN_LIVE_TESTS=1 vitest run tests/live",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
@@ -25,7 +28,9 @@
     "openai": "^4.28.0",
     "stripe": "^14.14.0",
     "zod": "^3.22.0",
-    "nanoid": "^5.0.0"
+    "nanoid": "^5.0.0",
+    "jspdf": "^2.5.1",
+    "@sentry/nextjs": "^7.99.0"
   },
   "devDependencies": {
     "typescript": "^5.3.0",
@@ -37,6 +42,7 @@
     "postcss": "^8.4.0",
     "autoprefixer": "^10.4.0",
     "eslint": "^8.56.0",
-    "eslint-config-next": "^14.2.0"
+    "eslint-config-next": "^14.2.0",
+    "vitest": "^2.1.8"
   }
 }
