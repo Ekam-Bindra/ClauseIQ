@@ -1,14 +1,24 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { db, documents, analyses } from '@/lib/db';
+import { db, documents } from '@/lib/db';
 import { eq } from 'drizzle-orm';
-import { runAnalysisJob } from '@/lib/analysis/runner';
+import { checkAnalyzeLimit } from '@/lib/ratelimit';
+import { enqueueAnalysis, processOnePendingAnalysis } from '@/lib/analysis/queue';
+import { logError } from '@/lib/logger';
 
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+  }
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+  const limit = await checkAnalyzeLimit(session.user.id, ip);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { message: `Too many analysis requests. Try again in ${limit.retryAfter ?? 60} seconds.` },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfter ?? 60) } }
+    );
   }
   let body: { documentId: string };
   try {
@@ -23,18 +33,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: 'Document not found' }, { status: 404 });
   }
 
-  const [analysis] = await db
-    .insert(analyses)
-    .values({ documentId: doc.id, status: 'pending' })
-    .returning({ id: analyses.id });
-
-  if (!analysis) {
+  let analysisId: string;
+  try {
+    analysisId = await enqueueAnalysis(doc.id);
+  } catch {
     return NextResponse.json({ message: 'Failed to create analysis' }, { status: 500 });
   }
 
-  runAnalysisJob(analysis.id).catch((err) => {
-    console.error('Analysis job failed', analysis.id, err);
+  processOnePendingAnalysis().catch((err) => {
+    logError('Opportunistic analysis dispatch failed', { error: String(err) });
   });
 
-  return NextResponse.json({ analysisId: analysis.id });
+  return NextResponse.json({ analysisId });
 }

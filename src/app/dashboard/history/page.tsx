@@ -14,19 +14,31 @@ type HistoryItem = {
 export default function HistoryPage() {
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const fetchHistory = async () => {
+    const res = await fetch('/api/history');
+    if (!res.ok) return;
+    const data = await res.json();
+    setItems(data.analyses ?? []);
+  };
 
   useEffect(() => {
-    (async () => {
-      const res = await fetch('/api/history');
-      if (!res.ok) {
-        setLoading(false);
-        return;
-      }
-      const data = await res.json();
-      setItems(data.analyses ?? []);
-      setLoading(false);
-    })();
+    fetchHistory().finally(() => setLoading(false));
   }, []);
+
+  async function handleDelete(e: React.MouseEvent, documentId: string) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!confirm('Delete this document and its analysis? This cannot be undone.')) return;
+    setDeletingId(documentId);
+    try {
+      const res = await fetch(`/api/documents/${documentId}`, { method: 'DELETE' });
+      if (res.ok) setItems((prev) => prev.filter((a) => a.documentId !== documentId));
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   if (loading) {
     return (
@@ -47,11 +59,8 @@ export default function HistoryPage() {
       ) : (
         <ul className="space-y-2">
           {items.map((a) => (
-            <li key={a.id}>
-              <Link
-                href={`/dashboard/results/${a.id}`}
-                className="block rounded-lg border border-zinc-200 dark:border-zinc-700 p-4 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
-              >
+            <li key={a.id} className="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 flex items-center justify-between gap-4">
+              <Link href={`/dashboard/results/${a.id}`} className="flex-1 min-w-0">
                 <span className="font-medium">{a.filename || 'Untitled'}</span>
                 <span className="mx-2 text-zinc-400">·</span>
                 <span className="text-zinc-500">
@@ -62,6 +71,14 @@ export default function HistoryPage() {
                   {new Date(a.createdAt).toLocaleDateString()}
                 </span>
               </Link>
+              <button
+                type="button"
+                onClick={(e) => handleDelete(e, a.documentId)}
+                disabled={deletingId === a.documentId}
+                className="text-sm text-red-600 dark:text-red-400 hover:underline disabled:opacity-50 shrink-0"
+              >
+                {deletingId === a.documentId ? 'Deleting…' : 'Delete'}
+              </button>
             </li>
           ))}
         </ul>

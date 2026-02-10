@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import type { User } from 'next-auth';
 
-export function DashboardNav({ user }: { user: User }) {
+export function DashboardNav({ user, isAdmin }: { user: User; isAdmin?: boolean }) {
   return (
     <header className="border-b border-zinc-200 dark:border-zinc-800">
       <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
@@ -21,6 +21,11 @@ export function DashboardNav({ user }: { user: User }) {
           <Link href="/dashboard/billing" className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">
             Billing
           </Link>
+          {isAdmin && (
+            <Link href="/dashboard/ops" className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">
+              Ops
+            </Link>
+          )}
           <span className="text-sm text-zinc-500">{user.email}</span>
           <button
             type="button"

@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 const ALLOWED_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 const ALLOWED_EXT = ['.pdf', '.docx'];
-const MAX_MB = 10;
+const DEFAULT_MAX_MB = 5;
 
 function getExtension(name: string): string {
   const i = name.lastIndexOf('.');
@@ -17,15 +17,26 @@ export function UploadForm() {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [maxMb, setMaxMb] = useState(DEFAULT_MAX_MB);
   const router = useRouter();
+
+  useEffect(() => {
+    fetch('/api/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((me) => {
+        const mb = Number(me?.limits?.maxFileMb);
+        if (Number.isFinite(mb) && mb > 0) setMaxMb(mb);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const validate = useCallback((f: File): string | null => {
     if (!ALLOWED_TYPES.includes(f.type) && !ALLOWED_EXT.includes(getExtension(f.name)))
       return 'Only PDF and DOCX files are allowed.';
-    if (f.size > MAX_MB * 1024 * 1024)
-      return `File must be under ${MAX_MB} MB.`;
+    if (f.size > maxMb * 1024 * 1024)
+      return `File must be under ${maxMb} MB.`;
     return null;
-  }, []);
+  }, [maxMb]);
 
   const onDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -119,7 +130,7 @@ export function UploadForm() {
           <span className="text-zinc-600 dark:text-zinc-400">
             Drag and drop your contract here, or <span className="text-blue-600 font-medium">browse</span>
           </span>
-          <p className="mt-1 text-sm text-zinc-500">PDF or DOCX, max {MAX_MB} MB</p>
+          <p className="mt-1 text-sm text-zinc-500">PDF or DOCX, max {maxMb} MB</p>
         </label>
         {file && (
           <p className="mt-3 text-sm font-medium text-zinc-700 dark:text-zinc-300">

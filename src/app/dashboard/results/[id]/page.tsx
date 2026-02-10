@@ -176,10 +176,19 @@ export default function ResultsPage() {
         </section>
       )}
 
-      {/* Export (placeholder – paid later) */}
+      {/* Export PDF */}
       <section>
-        <p className="text-sm text-zinc-500">
-          PDF export available on paid plans. <Link href="/dashboard/billing" className="text-blue-600 hover:underline">Upgrade</Link>
+        <a
+          href={`/api/export/${id}`}
+          download
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block rounded-lg border border-zinc-300 dark:border-zinc-600 px-4 py-2 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800"
+        >
+          Download PDF report
+        </a>
+        <p className="mt-2 text-xs text-zinc-500">
+          Paid plans only. <Link href="/dashboard/billing" className="text-blue-600 hover:underline">Upgrade</Link> if the link does not work.
         </p>
       </section>
 

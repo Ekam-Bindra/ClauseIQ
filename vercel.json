@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/jobs/analysis/dispatch?maxJobs=5",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/jobs/retention/cleanup",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}

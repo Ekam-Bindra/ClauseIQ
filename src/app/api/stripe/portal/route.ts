@@ -5,7 +5,7 @@ import Stripe from 'stripe';
 import { db, subscriptions } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2024-11-20.acacia' });
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2023-10-16' });
 
 export async function GET() {
   const session = await getServerSession(authOptions);

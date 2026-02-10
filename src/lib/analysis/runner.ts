@@ -4,17 +4,15 @@ import { getObjectBuffer } from '@/lib/s3';
 import { extractText } from '@/lib/analysis/extract';
 import { detectClauses } from '@/lib/analysis/clauses';
 import { computeRiskScore } from '@/lib/analysis/scoring';
-import { FREE_MAX_PAGES, PAID_MAX_PAGES } from '@/lib/limits';
+import { getPlanLimits, normalizePlan } from '@/lib/limits';
 
 export async function runAnalysisJob(analysisId: string): Promise<void> {
-  await db.update(analyses).set({ status: 'extracting' }).where(eq(analyses.id, analysisId));
-
   const [row] = await db.select().from(analyses).where(eq(analyses.id, analysisId)).limit(1);
   if (!row) return;
 
   const [doc] = await db.select().from(documents).where(eq(documents.id, row.documentId)).limit(1);
   if (!doc) {
-    await db.update(analyses).set({ status: 'failed', errorMessage: 'Document not found' }).where(eq(analyses.id, analysisId));
+    await db.update(analyses).set({ status: 'failed', errorMessage: 'Document not found', updatedAt: new Date(), completedAt: new Date() }).where(eq(analyses.id, analysisId));
     return;
   }
 
@@ -26,31 +24,36 @@ export async function runAnalysisJob(analysisId: string): Promise<void> {
     text = result.text;
     pageCount = result.pages;
   } catch (e) {
-    console.error('Extract failed', e);
-    await db.update(analyses).set({ status: 'failed', errorMessage: 'Text extraction failed' }).where(eq(analyses.id, analysisId));
+    const { logError } = await import('@/lib/logger');
+    logError('Extract failed', { analysisId, error: String(e) });
+    await db.update(analyses).set({ status: 'failed', errorMessage: 'Text extraction failed', updatedAt: new Date(), completedAt: new Date() }).where(eq(analyses.id, analysisId));
     return;
   }
 
   await db.update(documents).set({ pages: pageCount }).where(eq(documents.id, doc.id));
 
   const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.userId, doc.userId)).limit(1);
-  const maxPages = sub?.plan === 'pro' ? PAID_MAX_PAGES : FREE_MAX_PAGES;
+  const plan = normalizePlan(sub?.plan, sub?.status);
+  const maxPages = getPlanLimits(plan).maxPages;
   if (pageCount > maxPages) {
     await db.update(analyses).set({
       status: 'failed',
       errorMessage: `Document has ${pageCount} pages; your plan allows max ${maxPages} pages.`,
+      updatedAt: new Date(),
+      completedAt: new Date(),
     }).where(eq(analyses.id, analysisId));
     return;
   }
 
-  await db.update(analyses).set({ status: 'analyzing' }).where(eq(analyses.id, analysisId));
+  await db.update(analyses).set({ status: 'analyzing', updatedAt: new Date() }).where(eq(analyses.id, analysisId));
 
   let clauseFindings: Array<{ clauseType: string; riskLevel: string; evidence: string; explanation: string; negotiationSuggestion: string; page?: number }>;
   try {
     clauseFindings = await detectClauses(text);
   } catch (e) {
-    console.error('Clause detection failed', e);
-    await db.update(analyses).set({ status: 'failed', errorMessage: 'Analysis failed' }).where(eq(analyses.id, analysisId));
+    const { logError } = await import('@/lib/logger');
+    logError('Clause detection failed', { analysisId, error: String(e) });
+    await db.update(analyses).set({ status: 'failed', errorMessage: 'Analysis failed', updatedAt: new Date(), completedAt: new Date() }).where(eq(analyses.id, analysisId));
     return;
   }
 
@@ -59,11 +62,13 @@ export async function runAnalysisJob(analysisId: string): Promise<void> {
     ? `Found ${clauseFindings.length} clause(s) of interest. Risk score ${score}/100 (${label}).`
     : 'No standard risk clauses were clearly identified.';
 
+  await db.delete(findings).where(eq(findings.analysisId, analysisId));
+
   await db.insert(findings).values(
     clauseFindings.map((f) => ({
       analysisId,
       clauseType: f.clauseType,
-      severity: (f.riskLevel?.toLowerCase() ?? 'medium') as 'high' | 'medium' | 'low',
+      severity: f.riskLevel === 'high' ? 'high' : f.riskLevel === 'low' ? 'low' : 'medium',
       snippet: f.evidence?.slice(0, 2000) ?? '',
       page: f.page ?? null,
       recommendation: f.negotiationSuggestion ?? null,
@@ -76,6 +81,7 @@ export async function runAnalysisJob(analysisId: string): Promise<void> {
       status: 'completed',
       riskScore: score,
       summary,
+      updatedAt: new Date(),
       completedAt: new Date(),
     })
     .where(eq(analyses.id, analysisId));
