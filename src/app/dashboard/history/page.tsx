@@ -49,25 +49,25 @@ export default function HistoryPage() {
   }
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-2">History</h1>
-      <p className="text-zinc-600 dark:text-zinc-400 mb-6">
+    <div className="surface-card p-6 md:p-8">
+      <h1 className="text-3xl font-bold mb-2">History</h1>
+      <p className="text-subtle mb-6">
         Past analyses. Click to open the full report.
       </p>
       {items.length === 0 ? (
-        <p className="text-zinc-500">No analyses yet. <Link href="/dashboard" className="text-blue-600 hover:underline">Upload a contract</Link> to get started.</p>
+        <p className="text-subtle">No analyses yet. <Link href="/dashboard" className="hover:underline" style={{ color: 'var(--accent)' }}>Upload a contract</Link> to get started.</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {items.map((a) => (
-            <li key={a.id} className="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 flex items-center justify-between gap-4">
+            <li key={a.id} className="surface-card-soft p-4 hover:shadow-sm flex items-center justify-between gap-4">
               <Link href={`/dashboard/results/${a.id}`} className="flex-1 min-w-0">
                 <span className="font-medium">{a.filename || 'Untitled'}</span>
-                <span className="mx-2 text-zinc-400">·</span>
-                <span className="text-zinc-500">
+                <span className="mx-2 text-zinc-400">•</span>
+                <span className="text-subtle">
                   {a.riskScore != null ? `Risk ${a.riskScore}/100` : '—'}
                 </span>
-                <span className="mx-2 text-zinc-400">·</span>
-                <span className="text-zinc-500 text-sm">
+                <span className="mx-2 text-zinc-400">•</span>
+                <span className="text-subtle text-sm">
                   {new Date(a.createdAt).toLocaleDateString()}
                 </span>
               </Link>
@@ -75,7 +75,8 @@ export default function HistoryPage() {
                 type="button"
                 onClick={(e) => handleDelete(e, a.documentId)}
                 disabled={deletingId === a.documentId}
-                className="text-sm text-red-600 dark:text-red-400 hover:underline disabled:opacity-50 shrink-0"
+                className="text-sm hover:underline disabled:opacity-50 shrink-0"
+                style={{ color: 'var(--danger)' }}
               >
                 {deletingId === a.documentId ? 'Deleting…' : 'Delete'}
               </button>

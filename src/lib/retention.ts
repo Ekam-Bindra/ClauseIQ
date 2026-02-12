@@ -1,8 +1,9 @@
-import { db, documents, subscriptions } from '@/lib/db';
+import { db, documents, subscriptions, users } from '@/lib/db';
 import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { deleteObject } from '@/lib/s3';
 import { FREE_RETENTION_DAYS, PAID_RETENTION_DAYS } from '@/lib/limits';
 import { logError, logInfo } from '@/lib/logger';
+import { isAdminEmail } from '@/lib/admin';
 
 export async function runRetentionCleanup(dryRun = false): Promise<{ deleted: number; failed: number }> {
   const now = Date.now();
@@ -10,8 +11,9 @@ export async function runRetentionCleanup(dryRun = false): Promise<{ deleted: nu
   const paidCutoff = new Date(now - PAID_RETENTION_DAYS * 24 * 60 * 60 * 1000);
 
   const freeRows = await db
-    .select({ id: documents.id, storageKey: documents.storageKey })
+    .select({ id: documents.id, storageKey: documents.storageKey, email: users.email })
     .from(documents)
+    .innerJoin(users, eq(users.id, documents.userId))
     .leftJoin(subscriptions, eq(subscriptions.userId, documents.userId))
     .where(
       and(
@@ -25,8 +27,9 @@ export async function runRetentionCleanup(dryRun = false): Promise<{ deleted: nu
     );
 
   const paidRows = await db
-    .select({ id: documents.id, storageKey: documents.storageKey })
+    .select({ id: documents.id, storageKey: documents.storageKey, email: users.email })
     .from(documents)
+    .innerJoin(users, eq(users.id, documents.userId))
     .innerJoin(subscriptions, eq(subscriptions.userId, documents.userId))
     .where(
       and(
@@ -41,6 +44,9 @@ export async function runRetentionCleanup(dryRun = false): Promise<{ deleted: nu
   let failed = 0;
 
   for (const row of targets) {
+    if (isAdminEmail(row.email)) {
+      continue;
+    }
     try {
       if (!dryRun) {
         await deleteObject(row.storageKey);

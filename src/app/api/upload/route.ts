@@ -11,21 +11,29 @@ import { getPlanLimits, normalizePlan } from '@/lib/limits';
 import { checkUploadLimit } from '@/lib/ratelimit';
 import { subscriptions } from '@/lib/db/schema';
 import { scanUploadedFile } from '@/lib/security/upload-scan';
+import { isAdminEmail } from '@/lib/admin';
+import { enforceTrustedOrigin } from '@/lib/security/origin';
 
 const ALLOWED_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 
 export async function POST(req: Request) {
+  const originErr = enforceTrustedOrigin(req);
+  if (originErr) return originErr;
+
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
+  const isAdmin = isAdminEmail(session.user.email);
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
-  const limit = await checkUploadLimit(session.user.id, ip);
-  if (!limit.ok) {
-    return NextResponse.json(
-      { message: `Too many uploads. Try again in ${limit.retryAfter ?? 60} seconds.` },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfter ?? 60) } }
-    );
+  if (!isAdmin) {
+    const limit = await checkUploadLimit(session.user.id, ip);
+    if (!limit.ok) {
+      return NextResponse.json(
+        { message: `Too many uploads. Try again in ${limit.retryAfter ?? 60} seconds.` },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfter ?? 60) } }
+      );
+    }
   }
   const contentType = req.headers.get('content-type') ?? '';
   if (!contentType.includes('multipart/form-data')) {
@@ -49,14 +57,14 @@ export async function POST(req: Request) {
   const plan = normalizePlan(sub?.plan, sub?.status);
   const planLimits = getPlanLimits(plan);
 
-  if (file.size > planLimits.maxFileMb * 1024 * 1024) {
+  if (!isAdmin && file.size > planLimits.maxFileMb * 1024 * 1024) {
     return NextResponse.json({ message: `File must be under ${planLimits.maxFileMb} MB for your plan.` }, { status: 400 });
   }
 
   const month = getMonthKey();
   const usageRows = await db.select().from(usage).where(and(eq(usage.userId, session.user.id), eq(usage.month, month)));
   const current = usageRows[0]?.uploadsCount ?? 0;
-  if (current >= planLimits.uploadsPerMonth) {
+  if (!isAdmin && current >= planLimits.uploadsPerMonth) {
     return NextResponse.json({ message: 'Monthly upload limit reached. Upgrade for more.' }, { status: 403 });
   }
 

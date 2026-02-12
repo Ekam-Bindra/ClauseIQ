@@ -74,12 +74,13 @@ export default function SignupPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <Link href="/" className="block text-center font-semibold text-lg mb-8">
+      <div className="w-full max-w-md surface-card p-7 md:p-8">
+        <Link href="/" className="block text-center font-semibold text-lg mb-6 tracking-tight">
           ClauseGuard
         </Link>
-        <h1 className="text-2xl font-bold mb-2">Sign up</h1>
-        <p className="text-zinc-600 dark:text-zinc-400 mb-6">
+        <div className="pill mb-3">Start free</div>
+        <h1 className="text-3xl font-bold mb-2">Sign up</h1>
+        <p className="text-subtle mb-6">
           Create an account to analyze contracts.
         </p>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -92,7 +93,7 @@ export default function SignupPage() {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-2"
+              className="input-field"
             />
           </div>
           <div>
@@ -105,7 +106,7 @@ export default function SignupPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-2"
+              className="input-field"
             />
           </div>
           <div>
@@ -119,7 +120,7 @@ export default function SignupPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={8}
-              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-2"
+              className="input-field"
             />
           </div>
           {TURNSTILE_SITE_KEY && (
@@ -133,18 +134,18 @@ export default function SignupPage() {
             </>
           )}
           {error && (
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+            <p className="text-sm" style={{ color: 'var(--danger)' }}>{error}</p>
           )}
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-blue-600 text-white py-2 font-medium hover:bg-blue-700 disabled:opacity-50"
+            className="w-full btn-primary py-2.5"
           >
             {loading ? 'Creating account…' : 'Sign up'}
           </button>
         </form>
-        <p className="mt-4 text-center text-sm text-zinc-500">
-          Already have an account? <Link href="/login" className="text-blue-600 hover:underline">Log in</Link>
+        <p className="mt-5 text-center text-sm text-subtle">
+          Already have an account? <Link href="/login" className="hover:underline" style={{ color: 'var(--accent)' }}>Log in</Link>
         </p>
       </div>
     </div>

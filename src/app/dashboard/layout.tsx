@@ -14,9 +14,9 @@ export default async function DashboardLayout({
   const isAdmin = isAdminEmail(session.user.email);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="app-shell">
       <DashboardNav user={session.user} isAdmin={isAdmin} />
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8">
+      <main className="flex-1 container-standard py-8 md:py-10">
         {children}
       </main>
     </div>

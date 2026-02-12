@@ -4,10 +4,14 @@ import { authOptions } from '@/lib/auth';
 import Stripe from 'stripe';
 import { db, subscriptions } from '@/lib/db';
 import { eq } from 'drizzle-orm';
+import { enforceTrustedOrigin } from '@/lib/security/origin';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2023-10-16' });
 
-export async function GET() {
+export async function POST(req: Request) {
+  const originErr = enforceTrustedOrigin(req);
+  if (originErr) return originErr;
+
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
@@ -49,4 +53,8 @@ export async function GET() {
     console.error('Stripe portal error', e);
     return NextResponse.json({ url: null });
   }
+}
+
+export async function GET() {
+  return NextResponse.json({ message: 'Method Not Allowed' }, { status: 405 });
 }

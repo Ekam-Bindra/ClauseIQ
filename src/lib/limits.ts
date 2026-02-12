@@ -42,6 +42,15 @@ export function getPlanLimits(plan: PlanName): PlanLimits {
   };
 }
 
+export function getUnlimitedPlanLimits(): PlanLimits {
+  return {
+    uploadsPerMonth: 1_000_000,
+    maxPages: 1_000_000,
+    maxFileMb: 1_000,
+    retentionDays: 36500,
+  };
+}
+
 export function getMonthKey(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;

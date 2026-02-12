@@ -15,7 +15,7 @@ export default function BillingPage() {
     (async () => {
       try {
         const [portalRes, meRes] = await Promise.all([
-          fetch('/api/stripe/portal'),
+          fetch('/api/stripe/portal', { method: 'POST' }),
           fetch('/api/me'),
         ]);
         if (meRes.ok) {
@@ -61,21 +61,21 @@ export default function BillingPage() {
   }
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-2">Billing</h1>
-      <p className="text-zinc-600 dark:text-zinc-400 mb-6">
+    <div className="surface-card p-6 md:p-8">
+      <h1 className="text-3xl font-bold mb-2">Billing</h1>
+      <p className="text-subtle mb-6">
         Manage your subscription and payment method.
       </p>
-      {success === '1' && <p className="mb-4 text-green-600 dark:text-green-400">Thanks for upgrading! Your plan is now active.</p>}
-      {canceled === '1' && <p className="mb-4 text-zinc-500">Checkout was canceled.</p>}
-      {error && <p className="text-red-600 dark:text-red-400 mb-4">{error}</p>}
+      {success === '1' && <p className="mb-4 text-sm pill">Thanks for upgrading! Your plan is now active.</p>}
+      {canceled === '1' && <p className="mb-4 text-subtle">Checkout was canceled.</p>}
+      {error && <p className="mb-4" style={{ color: 'var(--danger)' }}>{error}</p>}
       <div className="flex flex-wrap items-center gap-3 mb-6">
         {plan !== 'pro' && (
           <button
             type="button"
             onClick={handleUpgrade}
             disabled={checkoutLoading}
-            className="rounded-lg bg-blue-600 text-white px-4 py-2 font-medium hover:bg-blue-700 disabled:opacity-50"
+            className="btn-primary"
           >
             {checkoutLoading ? 'Redirecting…' : 'Upgrade to Pro'}
           </button>
@@ -85,16 +85,16 @@ export default function BillingPage() {
             href={portalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-zinc-300 dark:border-zinc-600 px-4 py-2 font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            className="btn-secondary"
           >
             {plan === 'pro' ? 'Manage subscription' : 'Billing portal'}
           </a>
         )}
       </div>
       {!portalUrl && !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY && (
-        <p className="text-zinc-500 text-sm mb-4">Add Stripe keys to enable billing.</p>
+        <p className="text-subtle text-sm mb-4">Add Stripe keys to enable billing.</p>
       )}
-      <div className="p-4 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-sm text-zinc-600 dark:text-zinc-400">
+      <div className="surface-card-soft p-4 text-sm text-subtle">
         <strong>Free tier:</strong> 1 upload/month, max 10 pages, 5 MB per file.<br />
         <strong>Pro:</strong> More uploads, max 50 pages, 10 MB per file, PDF export.
       </div>

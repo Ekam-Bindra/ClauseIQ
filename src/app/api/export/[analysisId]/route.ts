@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import { db, analyses, documents, subscriptions, findings } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 import { generateReportPdf } from '@/lib/pdf-report';
+import { isAdminEmail } from '@/lib/admin';
 
 function buildNegotiationBullets(
   findingsList: Array<{ clauseType: string; recommendation: string | null; severity: string }>
@@ -37,7 +38,8 @@ export async function GET(
   }
 
   const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.userId, session.user.id)).limit(1);
-  if (sub?.plan !== 'pro') {
+  const isAdmin = isAdminEmail(session.user.email);
+  if (!isAdmin && sub?.plan !== 'pro') {
     return NextResponse.json(
       { message: 'PDF export is available on the paid plan. Upgrade in Billing.' },
       { status: 403 }

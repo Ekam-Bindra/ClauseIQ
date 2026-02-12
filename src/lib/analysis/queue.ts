@@ -57,8 +57,30 @@ export async function claimNextPendingAnalysis(): Promise<string | null> {
   return row?.id ?? null;
 }
 
+async function claimPendingAnalysisById(analysisId: string): Promise<boolean> {
+  const result = await db.execute(sql`
+    update analyses
+    set status = 'extracting',
+        attempt_count = attempt_count + 1,
+        updated_at = now(),
+        error_message = null
+    where id = ${analysisId}
+      and status = 'pending'
+      and attempt_count < ${MAX_ATTEMPTS}
+    returning id
+  `);
+  return result.length > 0;
+}
+
 export async function processClaimedAnalysis(analysisId: string): Promise<void> {
   await runAnalysisJob(analysisId);
+}
+
+export async function processPendingAnalysisById(analysisId: string): Promise<boolean> {
+  const claimed = await claimPendingAnalysisById(analysisId);
+  if (!claimed) return false;
+  await processClaimedAnalysis(analysisId);
+  return true;
 }
 
 export async function processOnePendingAnalysis(): Promise<{ processed: boolean; analysisId?: string; requeued: number; exhausted: number }> {

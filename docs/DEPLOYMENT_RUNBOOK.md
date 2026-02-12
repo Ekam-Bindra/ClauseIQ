@@ -38,7 +38,7 @@ Validate env before deploy:
 Run migrations in production:
 
 ```bash
-npx drizzle-kit migrate
+npx drizzle-kit push:pg --config=drizzle.config.ts
 ```
 
 If needed, apply queue migration manually:

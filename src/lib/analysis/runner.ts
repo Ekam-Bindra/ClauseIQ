@@ -1,10 +1,45 @@
-import { db, analyses, documents, findings, subscriptions } from '@/lib/db';
+import { db, analyses, documents, findings, subscriptions, users } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 import { getObjectBuffer } from '@/lib/s3';
 import { extractText } from '@/lib/analysis/extract';
 import { detectClauses } from '@/lib/analysis/clauses';
 import { computeRiskScore } from '@/lib/analysis/scoring';
 import { getPlanLimits, normalizePlan } from '@/lib/limits';
+import { isAdminEmail } from '@/lib/admin';
+
+const MAX_ATTEMPTS = Math.max(1, parseInt(process.env.ANALYSIS_MAX_ATTEMPTS ?? '3', 10));
+
+function sanitizeForDb(value: string | null | undefined): string | null {
+  if (value == null) return null;
+  return value.replace(/\u0000/g, '').trim();
+}
+
+function locateLineRange(text: string, evidence: string | null | undefined): { lineStart: number; lineEnd: number } | null {
+  const needle = sanitizeForDb(evidence);
+  if (!needle) return null;
+  const haystack = text;
+  const idx = haystack.toLowerCase().indexOf(needle.toLowerCase());
+  if (idx === -1) return null;
+  const endIdx = idx + needle.length;
+  const lineStart = haystack.slice(0, idx).split('\n').length;
+  const lineEnd = haystack.slice(0, endIdx).split('\n').length;
+  return { lineStart, lineEnd };
+}
+
+async function markRetryableFailure(analysisId: string, attemptCount: number, message: string): Promise<void> {
+  const exhausted = attemptCount >= MAX_ATTEMPTS;
+  await db
+    .update(analyses)
+    .set({
+      status: exhausted ? 'failed' : 'pending',
+      errorMessage: exhausted
+        ? `${message} (failed after ${attemptCount} attempts)`
+        : `${message} (will retry; attempt ${attemptCount}/${MAX_ATTEMPTS})`,
+      updatedAt: new Date(),
+      completedAt: exhausted ? new Date() : null,
+    })
+    .where(eq(analyses.id, analysisId));
+}
 
 export async function runAnalysisJob(analysisId: string): Promise<void> {
   const [row] = await db.select().from(analyses).where(eq(analyses.id, analysisId)).limit(1);
@@ -21,21 +56,23 @@ export async function runAnalysisJob(analysisId: string): Promise<void> {
   try {
     const buffer = await getObjectBuffer(doc.storageKey);
     const result = await extractText(buffer, doc.mimeType);
-    text = result.text;
+    text = sanitizeForDb(result.text) ?? '';
     pageCount = result.pages;
   } catch (e) {
     const { logError } = await import('@/lib/logger');
     logError('Extract failed', { analysisId, error: String(e) });
-    await db.update(analyses).set({ status: 'failed', errorMessage: 'Text extraction failed', updatedAt: new Date(), completedAt: new Date() }).where(eq(analyses.id, analysisId));
+    await markRetryableFailure(analysisId, row.attemptCount, 'Text extraction failed');
     return;
   }
 
   await db.update(documents).set({ pages: pageCount }).where(eq(documents.id, doc.id));
 
   const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.userId, doc.userId)).limit(1);
+  const [docOwner] = await db.select({ email: users.email }).from(users).where(eq(users.id, doc.userId)).limit(1);
+  const isAdmin = isAdminEmail(docOwner?.email);
   const plan = normalizePlan(sub?.plan, sub?.status);
   const maxPages = getPlanLimits(plan).maxPages;
-  if (pageCount > maxPages) {
+  if (!isAdmin && pageCount > maxPages) {
     await db.update(analyses).set({
       status: 'failed',
       errorMessage: `Document has ${pageCount} pages; your plan allows max ${maxPages} pages.`,
@@ -53,7 +90,7 @@ export async function runAnalysisJob(analysisId: string): Promise<void> {
   } catch (e) {
     const { logError } = await import('@/lib/logger');
     logError('Clause detection failed', { analysisId, error: String(e) });
-    await db.update(analyses).set({ status: 'failed', errorMessage: 'Analysis failed', updatedAt: new Date(), completedAt: new Date() }).where(eq(analyses.id, analysisId));
+    await markRetryableFailure(analysisId, row.attemptCount, 'Analysis failed');
     return;
   }
 
@@ -64,23 +101,31 @@ export async function runAnalysisJob(analysisId: string): Promise<void> {
 
   await db.delete(findings).where(eq(findings.analysisId, analysisId));
 
-  await db.insert(findings).values(
-    clauseFindings.map((f) => ({
-      analysisId,
-      clauseType: f.clauseType,
-      severity: f.riskLevel === 'high' ? 'high' : f.riskLevel === 'low' ? 'low' : 'medium',
-      snippet: f.evidence?.slice(0, 2000) ?? '',
-      page: f.page ?? null,
-      recommendation: f.negotiationSuggestion ?? null,
-    }))
-  );
+  if (clauseFindings.length > 0) {
+    await db.insert(findings).values(
+      clauseFindings.map((f) => {
+        const lineRange = locateLineRange(text, f.evidence);
+        return {
+          analysisId,
+          clauseType: sanitizeForDb(f.clauseType)?.slice(0, 64) || 'other',
+          severity: f.riskLevel === 'high' ? 'high' : f.riskLevel === 'low' ? 'low' : 'medium',
+          snippet: sanitizeForDb(f.evidence)?.slice(0, 2000) || '',
+          page: f.page ?? null,
+          // start_char/end_char reused for line references in MVP result rendering.
+          startChar: lineRange?.lineStart ?? null,
+          endChar: lineRange?.lineEnd ?? null,
+          recommendation: sanitizeForDb(f.negotiationSuggestion),
+        };
+      })
+    );
+  }
 
   await db
     .update(analyses)
     .set({
       status: 'completed',
       riskScore: score,
-      summary,
+      summary: sanitizeForDb(summary),
       updatedAt: new Date(),
       completedAt: new Date(),
     })

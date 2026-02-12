@@ -3,6 +3,7 @@ const WINDOW_MS = 60 * 1000;
 const MAX_UPLOAD_PER_WINDOW = 5;
 const MAX_ANALYZE_PER_WINDOW = 10;
 const MAX_SIGNUP_PER_WINDOW = 5;
+const MAX_LOGIN_PER_WINDOW = 10;
 const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
 const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 
@@ -86,6 +87,11 @@ export function getSignupRateLimitKey(ip: string): string {
   return `signup:${ip}`;
 }
 
+export function getLoginRateLimitKey(ip: string, email?: string | null): string {
+  const normalizedEmail = (email ?? '').toLowerCase().trim();
+  return `login:${ip}:${normalizedEmail || 'unknown'}`;
+}
+
 export async function checkUploadLimit(userId: string, ip: string): Promise<{ ok: boolean; retryAfter?: number }> {
   return checkRateLimit(getUploadRateLimitKey(userId, ip), MAX_UPLOAD_PER_WINDOW);
 }
@@ -96,4 +102,8 @@ export async function checkAnalyzeLimit(userId: string, ip: string): Promise<{ o
 
 export async function checkSignupLimit(ip: string): Promise<{ ok: boolean; retryAfter?: number }> {
   return checkRateLimit(getSignupRateLimitKey(ip), MAX_SIGNUP_PER_WINDOW);
+}
+
+export async function checkLoginLimit(ip: string, email?: string | null): Promise<{ ok: boolean; retryAfter?: number }> {
+  return checkRateLimit(getLoginRateLimitKey(ip, email), MAX_LOGIN_PER_WINDOW);
 }

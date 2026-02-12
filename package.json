@@ -11,7 +11,7 @@
     "test:run": "vitest run",
     "test:live": "RUN_LIVE_TESTS=1 vitest run tests/live",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "drizzle-kit push:pg --config=drizzle.config.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

@@ -111,13 +111,28 @@ export function UploadForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid sm:grid-cols-3 gap-2">
+        <div className="surface-card-soft p-3 text-sm">
+          <div className="font-semibold mb-1">1. Upload</div>
+          <div className="text-subtle">Drop your lease, MSA, or services contract.</div>
+        </div>
+        <div className="surface-card-soft p-3 text-sm">
+          <div className="font-semibold mb-1">2. Analyze</div>
+          <div className="text-subtle">AI scores risk and detects risky clauses.</div>
+        </div>
+        <div className="surface-card-soft p-3 text-sm">
+          <div className="font-semibold mb-1">3. Review</div>
+          <div className="text-subtle">See line-level references and recommendations.</div>
+        </div>
+      </div>
       <div
         onDrop={onDrop}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
-        className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
-          drag ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30' : 'border-zinc-300 dark:border-zinc-600'
+        className={`border-2 border-dashed rounded-2xl p-8 text-center transition-colors ${
+          drag ? 'bg-teal-50/70 dark:bg-teal-900/20' : ''
         }`}
+        style={{ borderColor: drag ? 'var(--accent)' : 'var(--border)', background: drag ? 'var(--accent-soft)' : 'var(--surface-soft)' }}
       >
         <input
           type="file"
@@ -127,22 +142,30 @@ export function UploadForm() {
           id="file-upload"
         />
         <label htmlFor="file-upload" className="cursor-pointer block">
-          <span className="text-zinc-600 dark:text-zinc-400">
-            Drag and drop your contract here, or <span className="text-blue-600 font-medium">browse</span>
+          <span className="text-subtle">
+            Drag and drop your contract here, or <span className="font-semibold" style={{ color: 'var(--accent)' }}>browse</span>
           </span>
-          <p className="mt-1 text-sm text-zinc-500">PDF or DOCX, max {maxMb} MB</p>
+          <p className="mt-1 text-sm text-subtle">PDF or DOCX, max {maxMb} MB</p>
         </label>
         {file && (
-          <p className="mt-3 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <p className="mt-3 text-sm font-medium">
             Selected: {file.name}
           </p>
         )}
       </div>
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-sm" style={{ color: 'var(--danger)' }}>{error}</p>}
+      {loading && (
+        <div className="surface-card-soft p-3">
+          <div className="h-2 w-full rounded-full bg-white/60 dark:bg-zinc-900/40 overflow-hidden">
+            <div className="h-full w-1/2 animate-pulse" style={{ background: 'var(--accent)' }} />
+          </div>
+          <p className="mt-2 text-xs text-subtle">Uploading and queueing analysis…</p>
+        </div>
+      )}
       <button
         type="submit"
         disabled={!file || loading}
-        className="rounded-lg bg-blue-600 text-white px-4 py-2 font-medium hover:bg-blue-700 disabled:opacity-50"
+        className="btn-primary"
       >
         {loading ? 'Uploading & starting analysis…' : 'Analyze contract'}
       </button>

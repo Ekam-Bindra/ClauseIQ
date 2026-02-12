@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createUser, getUserIdByEmail } from '@/lib/db/users';
 import { checkSignupLimit } from '@/lib/ratelimit';
 import { verifyTurnstileToken } from '@/lib/captcha';
+import { enforceTrustedOrigin } from '@/lib/security/origin';
 
 const bodySchema = z.object({
   email: z.string().email(),
@@ -13,6 +14,9 @@ const bodySchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const originErr = enforceTrustedOrigin(req);
+    if (originErr) return originErr;
+
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
     const rate = await checkSignupLimit(ip);
     if (!rate.ok) {

@@ -2,12 +2,16 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import Stripe from 'stripe';
+import { enforceTrustedOrigin } from '@/lib/security/origin';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2023-10-16' });
 const priceId = process.env.STRIPE_PRICE_ID;
 const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
 
-export async function POST() {
+export async function POST(req: Request) {
+  const originErr = enforceTrustedOrigin(req);
+  if (originErr) return originErr;
+
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });

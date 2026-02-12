@@ -7,16 +7,14 @@ const logErrorMock = vi.fn();
 const logInfoMock = vi.fn();
 const deleteObjectMock = vi.fn();
 
-function makeSelectBuilder(rows: Array<{ id: string; storageKey: string }>) {
+function makeSelectBuilder(rows: Array<{ id: string; storageKey: string; email: string }>) {
+  const joined = {
+    leftJoin: () => joined,
+    innerJoin: () => joined,
+    where: async () => rows,
+  };
   return {
-    from: () => ({
-      leftJoin: () => ({
-        where: async () => rows,
-      }),
-      innerJoin: () => ({
-        where: async () => rows,
-      }),
-    }),
+    from: () => joined,
   };
 }
 
@@ -27,6 +25,7 @@ vi.mock('@/lib/db', () => ({
   },
   documents: { id: 'id', storageKey: 'storageKey', userId: 'userId', createdAt: 'createdAt' },
   subscriptions: { id: 'id', userId: 'userId', plan: 'plan', status: 'status' },
+  users: { id: 'id', email: 'email' },
 }));
 
 vi.mock('@/lib/s3', () => ({
@@ -45,8 +44,8 @@ describe('retention cleanup', () => {
 
   it('does not delete data in dry-run mode', async () => {
     selectMock
-      .mockReturnValueOnce(makeSelectBuilder([{ id: 'free-1', storageKey: 'k1' }]))
-      .mockReturnValueOnce(makeSelectBuilder([{ id: 'pro-1', storageKey: 'k2' }]));
+      .mockReturnValueOnce(makeSelectBuilder([{ id: 'free-1', storageKey: 'k1', email: 'free@example.com' }]))
+      .mockReturnValueOnce(makeSelectBuilder([{ id: 'pro-1', storageKey: 'k2', email: 'pro@example.com' }]));
 
     const { runRetentionCleanup } = await import('@/lib/retention');
     const result = await runRetentionCleanup(true);
@@ -58,7 +57,7 @@ describe('retention cleanup', () => {
 
   it('counts failures when object deletion fails', async () => {
     selectMock
-      .mockReturnValueOnce(makeSelectBuilder([{ id: 'free-1', storageKey: 'k1' }]))
+      .mockReturnValueOnce(makeSelectBuilder([{ id: 'free-1', storageKey: 'k1', email: 'free@example.com' }]))
       .mockReturnValueOnce(makeSelectBuilder([]));
     deleteObjectMock.mockRejectedValueOnce(new Error('boom'));
 

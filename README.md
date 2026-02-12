@@ -24,7 +24,7 @@ Contract risk checker: upload PDF/DOCX, get risk score, flagged clauses, and neg
    ```bash
    npm install
    npx drizzle-kit generate
-   npx drizzle-kit migrate
+   npx drizzle-kit push:pg --config=drizzle.config.ts
    ```
    If you are applying changes manually, run `drizzle/0001_add_analysis_queue_fields.sql` on your Postgres DB.
 
@@ -40,7 +40,7 @@ Contract risk checker: upload PDF/DOCX, get risk score, flagged clauses, and neg
 - `npm run test:run` — run tests once (Vitest)
 - `npm run test:live` — run live DB smoke tests (requires `DATABASE_URL`)
 - `npm run db:generate` — generate Drizzle migrations
-- `npm run db:migrate` — run migrations
+- `npm run db:migrate` — apply schema to Postgres (`drizzle-kit push:pg`)
 - `npm run db:studio` — open Drizzle Studio
 
 If Node/npm are unavailable locally, run containerized validation:
@@ -49,6 +49,7 @@ If Node/npm are unavailable locally, run containerized validation:
 - `./scripts/run_live_checks.sh` (spins local Postgres/Redis via Docker compose for live smoke checks)
 - `./scripts/release_ready.sh` (full release gate: tests + build + live smoke)
 - `./scripts/check_release_env.sh` (fails if required production env vars are missing)
+- `./scripts/dev_docker.sh` (stable local dev boot in Docker; clears stale `.next` cache to avoid chunk/module errors)
 
 ## Optional: Sentry
 

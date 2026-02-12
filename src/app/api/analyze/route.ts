@@ -1,26 +1,35 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { db, documents } from '@/lib/db';
-import { eq } from 'drizzle-orm';
+import { db, analyses, documents } from '@/lib/db';
+import { and, desc, eq } from 'drizzle-orm';
 import { checkAnalyzeLimit } from '@/lib/ratelimit';
-import { enqueueAnalysis, processOnePendingAnalysis } from '@/lib/analysis/queue';
+import { enqueueAnalysis, processOnePendingAnalysis, processPendingAnalysisById } from '@/lib/analysis/queue';
 import { logError } from '@/lib/logger';
+import { isAdminEmail } from '@/lib/admin';
+import { startLocalAnalysisWorker } from '@/lib/analysis/local-worker';
+import { enforceTrustedOrigin } from '@/lib/security/origin';
 
 export async function POST(req: Request) {
+  const originErr = enforceTrustedOrigin(req);
+  if (originErr) return originErr;
+
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
+  const isAdmin = isAdminEmail(session.user.email);
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
-  const limit = await checkAnalyzeLimit(session.user.id, ip);
-  if (!limit.ok) {
-    return NextResponse.json(
-      { message: `Too many analysis requests. Try again in ${limit.retryAfter ?? 60} seconds.` },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfter ?? 60) } }
-    );
+  if (!isAdmin) {
+    const limit = await checkAnalyzeLimit(session.user.id, ip);
+    if (!limit.ok) {
+      return NextResponse.json(
+        { message: `Too many analysis requests. Try again in ${limit.retryAfter ?? 60} seconds.` },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfter ?? 60) } }
+      );
+    }
   }
-  let body: { documentId: string };
+  let body: { documentId: string; force?: boolean };
   try {
     body = await req.json();
     if (!body?.documentId) throw new Error('documentId required');
@@ -33,6 +42,23 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: 'Document not found' }, { status: 404 });
   }
 
+  if (!body.force) {
+    const [existing] = await db
+      .select({ id: analyses.id, status: analyses.status })
+      .from(analyses)
+      .where(
+        and(
+          eq(analyses.documentId, doc.id),
+        ),
+      )
+      .orderBy(desc(analyses.createdAt))
+      .limit(1);
+
+    if (existing && existing.status !== 'failed') {
+      return NextResponse.json({ analysisId: existing.id, reused: true, status: existing.status });
+    }
+  }
+
   let analysisId: string;
   try {
     analysisId = await enqueueAnalysis(doc.id);
@@ -40,9 +66,24 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: 'Failed to create analysis' }, { status: 500 });
   }
 
-  processOnePendingAnalysis().catch((err) => {
-    logError('Opportunistic analysis dispatch failed', { error: String(err) });
-  });
+  startLocalAnalysisWorker();
+
+  // Prioritize newly enqueued job while capping API latency for the caller.
+  const dispatchPromise = processPendingAnalysisById(analysisId)
+    .catch((err) => {
+      logError('Targeted analysis dispatch failed', { error: String(err), analysisId });
+      return false;
+    })
+    .then((processed) => {
+      if (processed) return;
+      return processOnePendingAnalysis().catch((err) => {
+        logError('Opportunistic analysis dispatch failed', { error: String(err), analysisId });
+      });
+    });
+  await Promise.race([
+    dispatchPromise,
+    new Promise((resolve) => setTimeout(resolve, 800)),
+  ]);
 
   return NextResponse.json({ analysisId });
 }
