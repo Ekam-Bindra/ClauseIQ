@@ -1,4 +1,4 @@
-# ClauseGuard
+# ClauseIQ (ClauseGuard)
 
 Contract risk checker: upload PDF/DOCX, get risk score, flagged clauses, and negotiation bullets. Not legal advice.
 
