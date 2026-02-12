@@ -30,6 +30,7 @@ export function DashboardNav({ user, isAdmin }: { user: User; isAdmin?: boolean 
         <nav className="flex items-center gap-2 flex-wrap justify-end">
           <NavLink href="/dashboard" label="Upload" pathname={pathname} />
           <NavLink href="/dashboard/history" label="History" pathname={pathname} />
+          <NavLink href="/dashboard/compare" label="Compare" pathname={pathname} />
           <NavLink href="/dashboard/billing" label="Billing" pathname={pathname} />
           {isAdmin && (
             <NavLink href="/dashboard/ops" label="Ops" pathname={pathname} />

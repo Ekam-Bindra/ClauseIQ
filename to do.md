@@ -11,8 +11,8 @@
 
 ## P1 - Next
 3. Contract comparison mode
-- Upload and compare two versions of a contract.
-- Highlight added/removed risky language and risk delta.
+- Status: Started and implemented baseline compare screen + API.
+- Next: Add line-level text diffs and side-by-side clause evidence snippets.
 
 4. Redline-ready outputs
 - Generate safer counter-clause text blocks by clause type.
