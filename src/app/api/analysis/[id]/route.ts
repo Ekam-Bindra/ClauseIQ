@@ -12,6 +12,7 @@ import {
   listPlaybooks,
   parseRiskThresholds,
 } from '@/lib/analysis/playbooks';
+import { buildRedlineBlocks, buildRedlineText } from '@/lib/analysis/redlines';
 
 const NUDGE_INTERVAL_MS = Math.max(3000, parseInt(process.env.ANALYSIS_NUDGE_INTERVAL_MS ?? '7000', 10));
 const lastNudgeByAnalysisId = new Map<string, number>();
@@ -93,6 +94,7 @@ export async function GET(
   }));
   const dealBreakerAlerts = buildDealBreakerAlerts(normalizedFindings, playbook);
   const prioritizedActions = buildPrioritizedActions(normalizedFindings, playbook);
+  const redlineBlocks = buildRedlineBlocks(normalizedFindings);
   const riskScore = analysis.riskScore;
   const riskBand =
     riskScore == null
@@ -125,6 +127,7 @@ export async function GET(
     riskBand,
     dealBreakerAlerts,
     prioritizedActions,
+    redlineBlocks,
     findings: findingsList.map((f) => ({
       id: f.id,
       clauseType: f.clauseType,
@@ -134,6 +137,11 @@ export async function GET(
       lineStart: f.startChar,
       lineEnd: f.endChar,
       recommendation: f.recommendation,
+      redlineDraft: buildRedlineText({
+        clauseType: f.clauseType,
+        severity: normalizeSeverity(f.severity),
+        recommendation: f.recommendation,
+      }),
     })),
     negotiationBullets: buildNegotiationBullets(findingsList),
   };

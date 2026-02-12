@@ -13,6 +13,7 @@ type Finding = {
   lineStart?: number | null;
   lineEnd?: number | null;
   recommendation: string | null;
+  redlineDraft?: string;
 };
 
 type AnalysisResult = {
@@ -44,6 +45,10 @@ type AnalysisResult = {
     recommendation: string | null;
   }>;
   prioritizedActions?: string[];
+  redlineBlocks?: Array<{
+    clauseType: string;
+    text: string;
+  }>;
 };
 
 export default function ResultsPage() {
@@ -53,6 +58,7 @@ export default function ResultsPage() {
   const [data, setData] = useState<AnalysisResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [copyDone, setCopyDone] = useState(false);
+  const [copiedRedline, setCopiedRedline] = useState<string | null>(null);
   const [playbook, setPlaybook] = useState(searchParams.get('playbook') ?? 'startup');
   const [thresholdHigh, setThresholdHigh] = useState(searchParams.get('thresholdHigh') ?? '70');
   const [thresholdMedium, setThresholdMedium] = useState(searchParams.get('thresholdMedium') ?? '40');
@@ -81,6 +87,12 @@ export default function ResultsPage() {
     navigator.clipboard.writeText(data.negotiationBullets.join('\n'));
     setCopyDone(true);
     setTimeout(() => setCopyDone(false), 2000);
+  };
+
+  const copyRedline = async (key: string, text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopiedRedline(key);
+    setTimeout(() => setCopiedRedline(null), 1500);
   };
 
   if (loading || !data) {
@@ -228,6 +240,37 @@ export default function ResultsPage() {
               <li key={item}>{item}</li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {/* Redline-ready clauses */}
+      {!!data.redlineBlocks?.length && (
+        <section className="surface-card p-6">
+          <h2 className="text-lg font-semibold mb-2">Redline-ready clauses</h2>
+          <p className="text-sm text-subtle mb-3">
+            Draft language starters to speed up negotiation review.
+          </p>
+          <div className="space-y-3">
+            {data.redlineBlocks.map((block, idx) => {
+              const key = `${block.clauseType}-${idx}`;
+              return (
+                <div key={key} className="surface-card-soft p-3">
+                  <div className="flex items-center justify-between gap-3 mb-1">
+                    <p className="font-medium">{block.clauseType.replace(/_/g, ' ')}</p>
+                    <button
+                      type="button"
+                      onClick={() => copyRedline(key, block.text)}
+                      className="btn-secondary text-xs"
+                    >
+                      {copiedRedline === key ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <p className="text-sm text-subtle whitespace-pre-wrap">{block.text}</p>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-xs text-subtle mt-3">Review with counsel before use.</p>
         </section>
       )}
 

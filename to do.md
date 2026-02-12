@@ -15,8 +15,8 @@
 - Next: Add line-level text diffs and side-by-side clause evidence snippets.
 
 4. Redline-ready outputs
-- Generate safer counter-clause text blocks by clause type.
-- Add copy/export options for legal review workflows.
+- Status: Started and implemented baseline copy-ready clause draft blocks.
+- Next: Add jurisdiction-specific variants and DOCX redline export.
 
 5. Team workspaces
 - Shared analyses, assignees, comments, approval states.
