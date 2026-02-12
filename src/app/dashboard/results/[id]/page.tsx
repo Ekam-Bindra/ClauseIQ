@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
 type Finding = {
@@ -23,19 +23,49 @@ type AnalysisResult = {
   findings: Finding[];
   negotiationBullets: string[];
   filename?: string;
+  playbook?: {
+    selected: {
+      id: string;
+      name: string;
+      audience: string;
+      summary: string;
+      negotiationFocus: string[];
+      defaultThresholdHigh: number;
+      defaultThresholdMedium: number;
+    };
+    available: Array<{ id: string; name: string; audience: string }>;
+  };
+  thresholds?: { high: number; medium: number };
+  riskBand?: 'high' | 'medium' | 'low' | null;
+  dealBreakerAlerts?: Array<{
+    clauseType: string;
+    severity: 'high' | 'medium' | 'low';
+    message: string;
+    recommendation: string | null;
+  }>;
+  prioritizedActions?: string[];
 };
 
 export default function ResultsPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const id = params.id as string;
   const [data, setData] = useState<AnalysisResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [copyDone, setCopyDone] = useState(false);
+  const [playbook, setPlaybook] = useState(searchParams.get('playbook') ?? 'startup');
+  const [thresholdHigh, setThresholdHigh] = useState(searchParams.get('thresholdHigh') ?? '70');
+  const [thresholdMedium, setThresholdMedium] = useState(searchParams.get('thresholdMedium') ?? '40');
 
   useEffect(() => {
     if (!id) return;
     (async () => {
-      const res = await fetch(`/api/analysis/${id}`);
+      const qs = new URLSearchParams({
+        playbook,
+        thresholdHigh,
+        thresholdMedium,
+      });
+      const res = await fetch(`/api/analysis/${id}?${qs.toString()}`);
       if (!res.ok) {
         setLoading(false);
         return;
@@ -44,7 +74,7 @@ export default function ResultsPage() {
       setData(json);
       setLoading(false);
     })();
-  }, [id]);
+  }, [id, playbook, thresholdHigh, thresholdMedium]);
 
   const copyBullets = () => {
     if (!data?.negotiationBullets?.length) return;
@@ -74,6 +104,12 @@ export default function ResultsPage() {
   const severityColor = (s: string) =>
     s === 'high' ? 'text-red-600 dark:text-red-400' : s === 'medium' ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-600';
 
+  const bandPill = data.riskBand === 'high'
+    ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
+    : data.riskBand === 'medium'
+      ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
+      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300';
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -82,6 +118,63 @@ export default function ResultsPage() {
           View history
         </Link>
       </div>
+
+      {/* Playbook controls */}
+      <section className="surface-card p-6">
+        <h2 className="text-lg font-semibold mb-2">Negotiation playbook</h2>
+        <p className="text-subtle text-sm mb-4">
+          Tailor priorities and deal-breaker thresholds for your role.
+        </p>
+        <div className="grid md:grid-cols-3 gap-3">
+          <label className="text-sm">
+            <span className="block text-subtle mb-1">Playbook</span>
+            <select
+              value={playbook}
+              onChange={(e) => setPlaybook(e.target.value)}
+              className="input-field"
+            >
+              {(data.playbook?.available ?? []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="block text-subtle mb-1">High risk threshold</span>
+            <input
+              type="number"
+              className="input-field"
+              min={40}
+              max={95}
+              value={thresholdHigh}
+              onChange={(e) => setThresholdHigh(e.target.value)}
+            />
+          </label>
+          <label className="text-sm">
+            <span className="block text-subtle mb-1">Medium risk threshold</span>
+            <input
+              type="number"
+              className="input-field"
+              min={20}
+              max={80}
+              value={thresholdMedium}
+              onChange={(e) => setThresholdMedium(e.target.value)}
+            />
+          </label>
+        </div>
+        {data.playbook?.selected && (
+          <div className="surface-card-soft p-4 mt-4">
+            <p className="font-medium">{data.playbook.selected.name}</p>
+            <p className="text-sm text-subtle mt-1">{data.playbook.selected.summary}</p>
+            <ul className="list-disc list-inside text-sm text-subtle mt-2">
+              {data.playbook.selected.negotiationFocus.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
 
       {/* Risk score */}
       <section className="surface-card p-6">
@@ -97,8 +190,46 @@ export default function ResultsPage() {
               {data.riskLabel}
             </span>
           )}
+          {data.riskBand && (
+            <span className={`px-2 py-1 rounded text-sm font-medium ${bandPill}`}>
+              Playbook band: {data.riskBand.toUpperCase()}
+            </span>
+          )}
         </div>
+        {data.thresholds && (
+          <p className="text-xs text-subtle mt-2">
+            Thresholds: high ≥ {data.thresholds.high}, medium ≥ {data.thresholds.medium}
+          </p>
+        )}
       </section>
+
+      {/* Deal-breaker alerts */}
+      {!!data.dealBreakerAlerts?.length && (
+        <section className="surface-card p-6">
+          <h2 className="text-lg font-semibold mb-2">Deal-breaker alerts</h2>
+          <div className="space-y-3">
+            {data.dealBreakerAlerts.map((alert, idx) => (
+              <div key={`${alert.clauseType}-${idx}`} className="rounded-xl border p-3" style={{ borderColor: 'var(--danger)' }}>
+                <p className="font-medium">{alert.clauseType.replace(/_/g, ' ')}</p>
+                <p className="text-sm text-subtle">{alert.message}</p>
+                {alert.recommendation && <p className="text-sm mt-1">{alert.recommendation}</p>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Prioritized actions */}
+      {!!data.prioritizedActions?.length && (
+        <section className="surface-card p-6">
+          <h2 className="text-lg font-semibold mb-2">Prioritized next actions</h2>
+          <ul className="list-disc list-inside text-sm text-subtle space-y-1">
+            {data.prioritizedActions.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Summary */}
       {data.summary && (

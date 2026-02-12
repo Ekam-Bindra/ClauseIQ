@@ -18,6 +18,9 @@ export function UploadForm() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [maxMb, setMaxMb] = useState(DEFAULT_MAX_MB);
+  const [playbook, setPlaybook] = useState('startup');
+  const [thresholdHigh, setThresholdHigh] = useState(70);
+  const [thresholdMedium, setThresholdMedium] = useState(40);
   const router = useRouter();
 
   useEffect(() => {
@@ -94,14 +97,26 @@ export function UploadForm() {
       const analyzeRes = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ documentId }),
+        body: JSON.stringify({
+          documentId,
+          options: {
+            playbook,
+            thresholdHigh,
+            thresholdMedium,
+          },
+        }),
       });
       if (!analyzeRes.ok) {
         const data = await analyzeRes.json().catch(() => ({}));
         throw new Error(data.message ?? 'Analysis failed to start');
       }
       const { analysisId } = await analyzeRes.json();
-      router.push(`/dashboard/analysis/${analysisId}`);
+      const qs = new URLSearchParams({
+        playbook,
+        thresholdHigh: String(thresholdHigh),
+        thresholdMedium: String(thresholdMedium),
+      });
+      router.push(`/dashboard/analysis/${analysisId}?${qs.toString()}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
@@ -124,6 +139,43 @@ export function UploadForm() {
           <div className="font-semibold mb-1">3. Review</div>
           <div className="text-subtle">See line-level references and recommendations.</div>
         </div>
+      </div>
+      <div className="surface-card-soft p-4 grid md:grid-cols-3 gap-3">
+        <label className="text-sm">
+          <span className="block text-subtle mb-1">Playbook</span>
+          <select
+            value={playbook}
+            onChange={(e) => setPlaybook(e.target.value)}
+            className="input-field"
+          >
+            <option value="startup">Startup GTM</option>
+            <option value="freelancer">Freelancer Defense</option>
+            <option value="agency">Agency Margin Guard</option>
+            <option value="procurement">Procurement Safety</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="block text-subtle mb-1">Deal-breaker high score</span>
+          <input
+            type="number"
+            min={40}
+            max={95}
+            value={thresholdHigh}
+            onChange={(e) => setThresholdHigh(Number(e.target.value))}
+            className="input-field"
+          />
+        </label>
+        <label className="text-sm">
+          <span className="block text-subtle mb-1">Medium risk score</span>
+          <input
+            type="number"
+            min={20}
+            max={80}
+            value={thresholdMedium}
+            onChange={(e) => setThresholdMedium(Number(e.target.value))}
+            className="input-field"
+          />
+        </label>
       </div>
       <div
         onDrop={onDrop}

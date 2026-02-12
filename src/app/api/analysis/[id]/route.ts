@@ -5,11 +5,23 @@ import { db, analyses, documents, findings } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 import { processPendingAnalysisById } from '@/lib/analysis/queue';
 import { logError } from '@/lib/logger';
+import {
+  buildDealBreakerAlerts,
+  buildPrioritizedActions,
+  getPlaybook,
+  listPlaybooks,
+  parseRiskThresholds,
+} from '@/lib/analysis/playbooks';
 
 const NUDGE_INTERVAL_MS = Math.max(3000, parseInt(process.env.ANALYSIS_NUDGE_INTERVAL_MS ?? '7000', 10));
 const lastNudgeByAnalysisId = new Map<string, number>();
 const NUDGE_MAP_TTL_MS = 60 * 60 * 1000;
 const NUDGE_MAP_MAX_ENTRIES = 5000;
+
+function normalizeSeverity(value: string): 'high' | 'medium' | 'low' {
+  if (value === 'high' || value === 'low') return value;
+  return 'medium';
+}
 
 function cleanupNudgeMap(now: number): void {
   if (lastNudgeByAnalysisId.size <= NUDGE_MAP_MAX_ENTRIES) return;
@@ -29,7 +41,7 @@ function buildNegotiationBullets(
 }
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: { id: string } }
 ) {
   const session = await getServerSession(authOptions);
@@ -66,21 +78,53 @@ export async function GET(
   }
 
   const findingsList = await db.select().from(findings).where(eq(findings.analysisId, id));
+  const url = new URL(req.url);
+  const playbook = getPlaybook(url.searchParams.get('playbook'));
+  const thresholds = parseRiskThresholds(
+    url.searchParams.get('thresholdHigh'),
+    url.searchParams.get('thresholdMedium'),
+    playbook,
+  );
+  const normalizedFindings = findingsList.map((f) => ({
+    clauseType: f.clauseType,
+    severity: normalizeSeverity(f.severity),
+    recommendation: f.recommendation,
+    snippet: f.snippet,
+  }));
+  const dealBreakerAlerts = buildDealBreakerAlerts(normalizedFindings, playbook);
+  const prioritizedActions = buildPrioritizedActions(normalizedFindings, playbook);
+  const riskScore = analysis.riskScore;
+  const riskBand =
+    riskScore == null
+      ? null
+      : riskScore >= thresholds.high
+        ? 'high'
+        : riskScore >= thresholds.medium
+          ? 'medium'
+          : 'low';
 
   const payload = {
     status: analysis.status,
     errorMessage: analysis.errorMessage ?? undefined,
-    riskScore: analysis.riskScore,
+    riskScore,
     riskLabel:
-      analysis.riskScore != null
-        ? analysis.riskScore <= 33
+      riskScore != null
+        ? riskScore <= 33
           ? 'Low'
-          : analysis.riskScore <= 66
+          : riskScore <= 66
             ? 'Medium'
             : 'High'
         : null,
     summary: analysis.summary,
     filename: doc.filename,
+    playbook: {
+      selected: playbook,
+      available: listPlaybooks(),
+    },
+    thresholds,
+    riskBand,
+    dealBreakerAlerts,
+    prioritizedActions,
     findings: findingsList.map((f) => ({
       id: f.id,
       clauseType: f.clauseType,

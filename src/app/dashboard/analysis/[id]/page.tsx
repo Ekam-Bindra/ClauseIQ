@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
 type Status = 'pending' | 'extracting' | 'analyzing' | 'completed' | 'failed';
@@ -17,16 +17,17 @@ const LABELS: Record<Status, string> = {
 export default function AnalysisPollingPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const id = params.id as string;
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [startedAt] = useState(() => Date.now());
   const [retrying, setRetrying] = useState(false);
-  const [pollDelayMs, setPollDelayMs] = useState(3000);
 
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
+    let currentDelayMs = 3000;
     const poll = async () => {
       try {
         const res = await fetch(`/api/analysis/${id}`);
@@ -38,16 +39,16 @@ export default function AnalysisPollingPage() {
         if (!cancelled) {
           setStatus(data.status);
           if (data.status === 'completed') {
-            router.replace(`/dashboard/results/${id}`);
+            const qs = searchParams.toString();
+            router.replace(qs ? `/dashboard/results/${id}?${qs}` : `/dashboard/results/${id}`);
             return;
           }
           if (data.status === 'failed') {
             setError(data.errorMessage ?? 'Analysis failed');
             return;
           }
-          const nextDelay = Math.min(8000, Math.max(2000, pollDelayMs + 500));
-          setPollDelayMs(nextDelay);
-          setTimeout(poll, nextDelay);
+          currentDelayMs = Math.min(8000, Math.max(2000, currentDelayMs + 500));
+          setTimeout(poll, currentDelayMs);
         }
       } catch {
         if (!cancelled) setError('Network error');
@@ -56,7 +57,7 @@ export default function AnalysisPollingPage() {
     };
     poll();
     return () => { cancelled = true; };
-  }, [id, router]);
+  }, [id, router, searchParams]);
 
   if (error) {
     const canRetry = status === 'failed';
