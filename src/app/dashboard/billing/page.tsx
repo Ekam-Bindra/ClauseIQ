@@ -9,6 +9,8 @@ export default function BillingPage() {
   const [plan, setPlan] = useState<string>('free');
   const [error, setError] = useState<string | null>(null);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [billingConfigured, setBillingConfigured] = useState(true);
   const searchParams = useSearchParams();
 
   useEffect(() => {
@@ -23,7 +25,11 @@ export default function BillingPage() {
           setPlan(me.plan ?? 'free');
         }
         if (!portalRes.ok) {
-          setError('Could not load billing');
+          if (portalRes.status === 503) {
+            setBillingConfigured(false);
+          } else {
+            setError('Could not load billing');
+          }
           setLoading(false);
           return;
         }
@@ -41,15 +47,37 @@ export default function BillingPage() {
 
   async function handleUpgrade() {
     setCheckoutLoading(true);
+    setError(null);
     try {
       const res = await fetch('/api/stripe/checkout', { method: 'POST' });
       const data = await res.json();
       if (data.url) window.location.href = data.url;
-      else setError(data.message ?? 'Could not start checkout');
+      else {
+        if (res.status === 503) setBillingConfigured(false);
+        setError(data.message ?? 'Could not start checkout');
+      }
     } catch {
       setError('Something went wrong');
     }
     setCheckoutLoading(false);
+  }
+
+  async function handlePaymentMethodUpdate() {
+    setPortalLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/stripe/portal?flow=payment_method_update', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        if (res.status === 503) setBillingConfigured(false);
+        setError(data.message ?? 'Could not open payment method settings');
+      }
+    } catch {
+      setError('Something went wrong');
+    }
+    setPortalLoading(false);
   }
 
   if (loading) {
@@ -70,7 +98,7 @@ export default function BillingPage() {
       {canceled === '1' && <p className="mb-4 text-subtle">Checkout was canceled.</p>}
       {error && <p className="mb-4" style={{ color: 'var(--danger)' }}>{error}</p>}
       <div className="flex flex-wrap items-center gap-3 mb-6">
-        {plan !== 'pro' && (
+        {plan !== 'pro' && billingConfigured && (
           <button
             type="button"
             onClick={handleUpgrade}
@@ -90,9 +118,19 @@ export default function BillingPage() {
             {plan === 'pro' ? 'Manage subscription' : 'Billing portal'}
           </a>
         )}
+        {billingConfigured && (
+          <button
+            type="button"
+            onClick={handlePaymentMethodUpdate}
+            disabled={portalLoading}
+            className="btn-secondary"
+          >
+            {portalLoading ? 'Opening…' : 'Update payment method'}
+          </button>
+        )}
       </div>
-      {!portalUrl && !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY && (
-        <p className="text-subtle text-sm mb-4">Add Stripe keys to enable billing.</p>
+      {!billingConfigured && (
+        <p className="text-subtle text-sm mb-4">Add Stripe keys and product price ID to enable billing.</p>
       )}
       <div className="surface-card-soft p-4 text-sm text-subtle">
         <strong>Free tier:</strong> 1 upload/month, max 10 pages, 5 MB per file.<br />

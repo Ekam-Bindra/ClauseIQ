@@ -9,6 +9,7 @@ Contract risk checker: upload PDF/DOCX, get risk score, flagged clauses, and neg
 - **DB**: Postgres (Supabase), Drizzle ORM
 - **Storage**: S3-compatible (AWS S3 or Cloudflare R2)
 - **Auth**: NextAuth.js (credentials)
+- **Social login**: Google OAuth (optional)
 - **Payments**: Stripe (Checkout + Customer Portal + webhooks)
 
 ## Setup
@@ -19,6 +20,7 @@ Contract risk checker: upload PDF/DOCX, get risk score, flagged clauses, and neg
    - `S3_*` or R2 credentials
    - `OPENAI_API_KEY`
    - `STRIPE_*` (optional for billing)
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (optional for Google login)
 
 2. Install and run DB migrations:
    ```bash
@@ -116,3 +118,10 @@ Use `?dryRun=1` to preview counts without deletion.
 
 See [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) for locked product decisions and architecture.
 Deployment checklist and production launch steps: [docs/DEPLOYMENT_RUNBOOK.md](docs/DEPLOYMENT_RUNBOOK.md).
+## Optional Google login
+
+- Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` to show Google buttons on login/signup.
+- Add authorized redirect URI in Google Cloud console:
+  - `https://<your-domain>/api/auth/callback/google`
+  - `http://localhost:3000/api/auth/callback/google` for local dev

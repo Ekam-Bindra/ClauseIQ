@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Script from 'next/script';
+import { signIn } from 'next-auth/react';
 
 declare global {
   interface Window {
@@ -19,6 +20,7 @@ declare global {
 }
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+const GOOGLE_AUTH_ENABLED = Boolean(process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED);
 
 export default function SignupPage() {
   const [email, setEmail] = useState('');
@@ -27,6 +29,7 @@ export default function SignupPage() {
   const [captchaToken, setCaptchaToken] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [turnstileReady, setTurnstileReady] = useState(false);
   const widgetRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -72,6 +75,17 @@ export default function SignupPage() {
     }
   }
 
+  async function handleGoogleSignup() {
+    setError('');
+    setGoogleLoading(true);
+    try {
+      await signIn('google', { callbackUrl: '/dashboard' });
+    } catch {
+      setError('Google sign-up failed');
+      setGoogleLoading(false);
+    }
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-md surface-card p-7 md:p-8">
@@ -83,6 +97,19 @@ export default function SignupPage() {
         <p className="text-subtle mb-6">
           Create an account to analyze contracts.
         </p>
+        {GOOGLE_AUTH_ENABLED && (
+          <>
+            <button
+              type="button"
+              onClick={handleGoogleSignup}
+              disabled={googleLoading}
+              className="w-full btn-secondary py-2.5 mb-4"
+            >
+              {googleLoading ? 'Redirecting…' : 'Continue with Google'}
+            </button>
+            <div className="text-center text-xs text-subtle mb-4">or</div>
+          </>
+        )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="name" className="block text-sm font-medium mb-1">
