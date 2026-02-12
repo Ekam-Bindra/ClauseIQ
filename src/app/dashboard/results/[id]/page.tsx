@@ -10,6 +10,8 @@ type Finding = {
   severity: 'high' | 'medium' | 'low';
   snippet: string;
   page: number | null;
+  lineStart?: number | null;
+  lineEnd?: number | null;
   recommendation: string | null;
 };
 
@@ -73,16 +75,16 @@ export default function ResultsPage() {
     s === 'high' ? 'text-red-600 dark:text-red-400' : s === 'medium' ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-600';
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Analysis results</h1>
-        <Link href="/dashboard/history" className="text-sm text-zinc-500 hover:text-zinc-700">
+        <h1 className="text-3xl font-bold">Analysis results</h1>
+        <Link href="/dashboard/history" className="text-sm text-subtle hover:underline">
           View history
         </Link>
       </div>
 
       {/* Risk score */}
-      <section>
+      <section className="surface-card p-6">
         <h2 className="text-lg font-semibold mb-2">Risk score</h2>
         <div className="flex items-center gap-4">
           <div className="text-3xl font-bold">{data.riskScore ?? 0}/100</div>
@@ -100,27 +102,34 @@ export default function ResultsPage() {
 
       {/* Summary */}
       {data.summary && (
-        <section>
+        <section className="surface-card p-6">
           <h2 className="text-lg font-semibold mb-2">Summary</h2>
-          <p className="text-zinc-600 dark:text-zinc-400 whitespace-pre-wrap">{data.summary}</p>
+          <p className="text-subtle whitespace-pre-wrap">{data.summary}</p>
         </section>
       )}
 
       {/* Top red flags */}
       {topFindings.length > 0 && (
-        <section>
+        <section className="surface-card p-6">
           <h2 className="text-lg font-semibold mb-2">Key red flags</h2>
           <ul className="space-y-3">
             {topFindings.map((f) => (
-              <li key={f.id} className="border border-zinc-200 dark:border-zinc-700 rounded-lg p-3">
+              <li key={f.id} className="surface-card-soft p-3">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="font-medium">{f.clauseType.replace(/_/g, ' ')}</span>
                   <span className={`text-sm ${severityColor(f.severity)}`}>{f.severity}</span>
                   {f.page != null && <span className="text-xs text-zinc-500">p.{f.page}</span>}
+                  {f.lineStart != null && (
+                    <span className="text-xs text-zinc-500">
+                      {f.lineEnd != null && f.lineEnd !== f.lineStart
+                        ? `L${f.lineStart}-L${f.lineEnd}`
+                        : `L${f.lineStart}`}
+                    </span>
+                  )}
                 </div>
-                <p className="text-sm text-zinc-600 dark:text-zinc-400 italic">&ldquo;{f.snippet}&rdquo;</p>
+                <p className="text-sm text-subtle italic">&ldquo;{f.snippet}&rdquo;</p>
                 {f.recommendation && (
-                  <p className="text-sm mt-1 text-zinc-700 dark:text-zinc-300">{f.recommendation}</p>
+                  <p className="text-sm mt-1">{f.recommendation}</p>
                 )}
               </li>
             ))}
@@ -130,23 +139,29 @@ export default function ResultsPage() {
 
       {/* Full clause table */}
       {data.findings?.length > 0 && (
-        <section>
+        <section className="surface-card p-6">
           <h2 className="text-lg font-semibold mb-2">All clauses</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-zinc-200 dark:border-zinc-700">
+                <tr className="border-b" style={{ borderColor: 'var(--border)' }}>
                   <th className="text-left py-2">Type</th>
                   <th className="text-left py-2">Severity</th>
+                  <th className="text-left py-2">Lines</th>
                   <th className="text-left py-2">Evidence</th>
                   <th className="text-left py-2">Recommendation</th>
                 </tr>
               </thead>
               <tbody>
                 {data.findings.map((f) => (
-                  <tr key={f.id} className="border-b border-zinc-100 dark:border-zinc-800">
+                  <tr key={f.id} className="border-b" style={{ borderColor: 'var(--border)' }}>
                     <td className="py-2 font-medium">{f.clauseType.replace(/_/g, ' ')}</td>
                     <td className={`py-2 ${severityColor(f.severity)}`}>{f.severity}</td>
+                    <td className="py-2 text-subtle">
+                      {f.lineStart != null
+                        ? (f.lineEnd != null && f.lineEnd !== f.lineStart ? `L${f.lineStart}-L${f.lineEnd}` : `L${f.lineStart}`)
+                        : '—'}
+                    </td>
                     <td className="py-2 max-w-xs truncate" title={f.snippet}>{f.snippet}</td>
                     <td className="py-2 max-w-xs">{f.recommendation ?? '—'}</td>
                   </tr>
@@ -159,9 +174,9 @@ export default function ResultsPage() {
 
       {/* Negotiation bullets */}
       {data.negotiationBullets?.length > 0 && (
-        <section>
+        <section className="surface-card p-6">
           <h2 className="text-lg font-semibold mb-2">Negotiation email bullets</h2>
-          <ul className="list-disc list-inside text-zinc-600 dark:text-zinc-400 space-y-1 mb-2">
+          <ul className="list-disc list-inside text-subtle space-y-1 mb-2">
             {data.negotiationBullets.map((b, i) => (
               <li key={i}>{b}</li>
             ))}
@@ -169,21 +184,30 @@ export default function ResultsPage() {
           <button
             type="button"
             onClick={copyBullets}
-            className="rounded-lg border border-zinc-300 dark:border-zinc-600 px-3 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            className="btn-secondary text-sm"
           >
             {copyDone ? 'Copied!' : 'Copy to clipboard'}
           </button>
         </section>
       )}
 
-      {/* Export (placeholder – paid later) */}
-      <section>
-        <p className="text-sm text-zinc-500">
-          PDF export available on paid plans. <Link href="/dashboard/billing" className="text-blue-600 hover:underline">Upgrade</Link>
+      {/* Export PDF */}
+      <section className="surface-card p-6">
+        <a
+          href={`/api/export/${id}`}
+          download
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-secondary inline-block"
+        >
+          Download PDF report
+        </a>
+        <p className="mt-2 text-xs text-subtle">
+          Paid plans only. <Link href="/dashboard/billing" className="hover:underline" style={{ color: 'var(--accent)' }}>Upgrade</Link> if the link does not work.
         </p>
       </section>
 
-      <Link href="/dashboard" className="inline-block text-blue-600 hover:underline">
+      <Link href="/dashboard" className="inline-block hover:underline" style={{ color: 'var(--accent)' }}>
         Analyze another contract
       </Link>
     </div>

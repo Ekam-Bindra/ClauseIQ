@@ -3,6 +3,22 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db, analyses, documents, findings } from '@/lib/db';
 import { eq } from 'drizzle-orm';
+import { processPendingAnalysisById } from '@/lib/analysis/queue';
+import { logError } from '@/lib/logger';
+
+const NUDGE_INTERVAL_MS = Math.max(3000, parseInt(process.env.ANALYSIS_NUDGE_INTERVAL_MS ?? '7000', 10));
+const lastNudgeByAnalysisId = new Map<string, number>();
+const NUDGE_MAP_TTL_MS = 60 * 60 * 1000;
+const NUDGE_MAP_MAX_ENTRIES = 5000;
+
+function cleanupNudgeMap(now: number): void {
+  if (lastNudgeByAnalysisId.size <= NUDGE_MAP_MAX_ENTRIES) return;
+  lastNudgeByAnalysisId.forEach((ts, analysisId) => {
+    if (now - ts > NUDGE_MAP_TTL_MS) {
+      lastNudgeByAnalysisId.delete(analysisId);
+    }
+  });
+}
 
 function buildNegotiationBullets(
   findingsList: Array<{ clauseType: string; recommendation: string | null; severity: string }>
@@ -35,6 +51,20 @@ export async function GET(
     return NextResponse.json({ message: 'Not found' }, { status: 404 });
   }
 
+  if (analysis.status === 'pending') {
+    const now = Date.now();
+    cleanupNudgeMap(now);
+    const lastNudge = lastNudgeByAnalysisId.get(id) ?? 0;
+    if (now - lastNudge >= NUDGE_INTERVAL_MS) {
+      lastNudgeByAnalysisId.set(id, now);
+      processPendingAnalysisById(id).catch((err) => {
+        logError('Analysis poll-triggered dispatch failed', { analysisId: id, error: String(err) });
+      });
+    }
+  } else if (analysis.status === 'completed' || analysis.status === 'failed') {
+    lastNudgeByAnalysisId.delete(id);
+  }
+
   const findingsList = await db.select().from(findings).where(eq(findings.analysisId, id));
 
   const payload = {
@@ -57,6 +87,8 @@ export async function GET(
       severity: f.severity,
       snippet: f.snippet,
       page: f.page,
+      lineStart: f.startChar,
+      lineEnd: f.endChar,
       recommendation: f.recommendation,
     })),
     negotiationBullets: buildNegotiationBullets(findingsList),

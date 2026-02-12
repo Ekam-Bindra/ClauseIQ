@@ -3,29 +3,42 @@
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import type { User } from 'next-auth';
+import { usePathname } from 'next/navigation';
 
-export function DashboardNav({ user }: { user: User }) {
+function NavLink({ href, label, pathname }: { href: string; label: string; pathname: string }) {
+  const active = pathname === href || pathname.startsWith(`${href}/`);
   return (
-    <header className="border-b border-zinc-200 dark:border-zinc-800">
-      <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-        <Link href="/dashboard" className="font-semibold text-lg">
+    <Link
+      href={href}
+      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+        active ? 'surface-card-soft' : 'text-subtle hover:opacity-90'
+      }`}
+    >
+      {label}
+    </Link>
+  );
+}
+
+export function DashboardNav({ user, isAdmin }: { user: User; isAdmin?: boolean }) {
+  const pathname = usePathname();
+  return (
+    <header className="border-b" style={{ borderColor: 'var(--border)' }}>
+      <div className="container-standard py-4 flex items-center justify-between gap-4">
+        <Link href="/dashboard" className="font-semibold text-lg tracking-tight">
           ClauseGuard
         </Link>
-        <nav className="flex items-center gap-4">
-          <Link href="/dashboard" className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">
-            Upload
-          </Link>
-          <Link href="/dashboard/history" className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">
-            History
-          </Link>
-          <Link href="/dashboard/billing" className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">
-            Billing
-          </Link>
-          <span className="text-sm text-zinc-500">{user.email}</span>
+        <nav className="flex items-center gap-2 flex-wrap justify-end">
+          <NavLink href="/dashboard" label="Upload" pathname={pathname} />
+          <NavLink href="/dashboard/history" label="History" pathname={pathname} />
+          <NavLink href="/dashboard/billing" label="Billing" pathname={pathname} />
+          {isAdmin && (
+            <NavLink href="/dashboard/ops" label="Ops" pathname={pathname} />
+          )}
+          <span className="text-xs text-subtle hidden md:inline">{user.email}</span>
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: '/' })}
-            className="text-sm text-zinc-500 hover:text-zinc-700"
+            className="btn-secondary text-sm px-3 py-2"
           >
             Sign out
           </button>

@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 
-export default function LoginPage() {
+function LoginPageContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -38,12 +38,13 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <Link href="/" className="block text-center font-semibold text-lg mb-8">
+      <div className="w-full max-w-md surface-card p-7 md:p-8">
+        <Link href="/" className="block text-center font-semibold text-lg mb-6 tracking-tight">
           ClauseGuard
         </Link>
-        <h1 className="text-2xl font-bold mb-2">Log in</h1>
-        <p className="text-zinc-600 dark:text-zinc-400 mb-6">
+        <div className="pill mb-3">Welcome back</div>
+        <h1 className="text-3xl font-bold mb-2">Log in</h1>
+        <p className="text-subtle mb-6">
           Enter your email and password.
         </p>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -57,7 +58,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-2"
+              className="input-field"
             />
           </div>
           <div>
@@ -70,24 +71,32 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-2"
+              className="input-field"
             />
           </div>
           {error && (
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+            <p className="text-sm" style={{ color: 'var(--danger)' }}>{error}</p>
           )}
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-blue-600 text-white py-2 font-medium hover:bg-blue-700 disabled:opacity-50"
+            className="w-full btn-primary py-2.5"
           >
             {loading ? 'Signing in…' : 'Log in'}
           </button>
         </form>
-        <p className="mt-4 text-center text-sm text-zinc-500">
-          No account? <Link href="/signup" className="text-blue-600 hover:underline">Sign up</Link>
+        <p className="mt-5 text-center text-sm text-subtle">
+          No account? <Link href="/signup" className="hover:underline" style={{ color: 'var(--accent)' }}>Sign up</Link>
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <LoginPageContent />
+    </Suspense>
   );
 }

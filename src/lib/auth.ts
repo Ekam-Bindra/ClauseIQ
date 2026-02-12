@@ -1,6 +1,7 @@
 import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { getUserIdByEmail, verifyPassword } from '@/lib/db/users';
+import { checkLoginLimit } from '@/lib/ratelimit';
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -10,8 +11,13 @@ export const authOptions: NextAuthOptions = {
         email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null;
+        const ip = req?.headers?.['x-forwarded-for']?.toString().split(',')[0]?.trim()
+          || req?.headers?.['x-real-ip']?.toString()
+          || 'unknown';
+        const loginRate = await checkLoginLimit(ip, credentials.email);
+        if (!loginRate.ok) return null;
         const user = await getUserIdByEmail(credentials.email);
         if (!user) return null;
         const ok = await verifyPassword(credentials.password, user.passwordHash);

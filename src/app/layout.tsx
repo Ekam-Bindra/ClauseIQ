@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Space_Grotesk, IBM_Plex_Sans } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/Providers';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const display = Space_Grotesk({ subsets: ['latin'], variable: '--font-display' });
+const sans = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
   title: 'ClauseGuard — Contract risk in plain English',
@@ -16,8 +17,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
-      <body className="min-h-screen antialiased">
+    <html lang="en" className={`${display.variable} ${sans.variable}`}>
+      <body className="min-h-screen antialiased app-body">
         <Providers>{children}</Providers>
       </body>
     </html>
