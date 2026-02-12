@@ -10,8 +10,10 @@ function LoginPageContent() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get('callbackUrl') ?? '/dashboard';
+  const googleEnabled = Boolean(process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -36,6 +38,17 @@ function LoginPageContent() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    setError('');
+    setGoogleLoading(true);
+    try {
+      await signIn('google', { callbackUrl });
+    } catch {
+      setError('Google sign-in failed');
+      setGoogleLoading(false);
+    }
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-md surface-card p-7 md:p-8">
@@ -47,6 +60,19 @@ function LoginPageContent() {
         <p className="text-subtle mb-6">
           Enter your email and password.
         </p>
+        {googleEnabled && (
+          <>
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={googleLoading}
+              className="w-full btn-secondary py-2.5 mb-4"
+            >
+              {googleLoading ? 'Redirecting…' : 'Continue with Google'}
+            </button>
+            <div className="text-center text-xs text-subtle mb-4">or</div>
+          </>
+        )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-1">

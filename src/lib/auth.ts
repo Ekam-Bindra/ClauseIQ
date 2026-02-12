@@ -1,10 +1,19 @@
 import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
-import { getUserIdByEmail, verifyPassword } from '@/lib/db/users';
+import GoogleProvider from 'next-auth/providers/google';
+import { findOrCreateOAuthUserByEmail, getUserIdByEmail, verifyPassword } from '@/lib/db/users';
 import { checkLoginLimit } from '@/lib/ratelimit';
+
+const hasGoogleOAuth = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
 export const authOptions: NextAuthOptions = {
   providers: [
+    ...(hasGoogleOAuth
+      ? [GoogleProvider({
+        clientId: process.env.GOOGLE_CLIENT_ID!,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      })]
+      : []),
     CredentialsProvider({
       name: 'credentials',
       credentials: {
@@ -28,6 +37,15 @@ export const authOptions: NextAuthOptions = {
   ],
   session: { strategy: 'jwt', maxAge: 30 * 24 * 60 * 60 },
   callbacks: {
+    async signIn({ user, account }) {
+      if (account?.provider !== 'google') return true;
+      if (!user.email) return false;
+      const appUser = await findOrCreateOAuthUserByEmail(user.email, user.name ?? null);
+      user.id = appUser.id;
+      user.email = appUser.email;
+      user.name = appUser.name;
+      return true;
+    },
     jwt({ token, user }) {
       if (user) {
         token.sub = user.id;

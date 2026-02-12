@@ -4,7 +4,6 @@ import { authOptions } from '@/lib/auth';
 import Stripe from 'stripe';
 import { enforceTrustedOrigin } from '@/lib/security/origin';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2023-10-16' });
 const priceId = process.env.STRIPE_PRICE_ID;
 const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
 
@@ -16,11 +15,12 @@ export async function POST(req: Request) {
   if (!session?.user?.id) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
-  if (!priceId) {
+  if (!process.env.STRIPE_SECRET_KEY || !priceId) {
     return NextResponse.json({ message: 'Checkout not configured' }, { status: 503 });
   }
 
   try {
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2023-10-16' });
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer_email: session.user.email ?? undefined,
