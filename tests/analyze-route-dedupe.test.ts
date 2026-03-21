@@ -53,7 +53,7 @@ vi.mock('@/lib/analysis/local-worker', () => ({
 vi.mock('@/lib/db', () => ({
   db: { select: selectMock },
   documents: { id: 'id', userId: 'user_id' },
-  analyses: { id: 'id', status: 'status', documentId: 'document_id', createdAt: 'created_at' },
+  analyses: { id: 'id', status: 'status', documentId: 'document_id', llmProvider: 'llm_provider', llmModel: 'llm_model', createdAt: 'created_at' },
 }));
 
 describe('POST /api/analyze dedupe', () => {

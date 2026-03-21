@@ -9,6 +9,7 @@ import { logError } from '@/lib/logger';
 import { isAdminEmail } from '@/lib/admin';
 import { startLocalAnalysisWorker } from '@/lib/analysis/local-worker';
 import { enforceTrustedOrigin } from '@/lib/security/origin';
+import { normalizeSelection } from '@/lib/analysis/model-selection';
 
 export async function POST(req: Request) {
   const originErr = enforceTrustedOrigin(req);
@@ -29,13 +30,15 @@ export async function POST(req: Request) {
       );
     }
   }
-  let body: { documentId: string; force?: boolean };
+  let body: { documentId: string; force?: boolean; options?: { llm?: { provider?: string; model?: string } } };
   try {
     body = await req.json();
     if (!body?.documentId) throw new Error('documentId required');
   } catch {
     return NextResponse.json({ message: 'Invalid body' }, { status: 400 });
   }
+
+  const llm = normalizeSelection(body.options?.llm);
 
   const [doc] = await db.select().from(documents).where(eq(documents.id, body.documentId)).limit(1);
   if (!doc || doc.userId !== session.user.id) {
@@ -49,6 +52,8 @@ export async function POST(req: Request) {
       .where(
         and(
           eq(analyses.documentId, doc.id),
+          eq(analyses.llmProvider, llm.provider),
+          eq(analyses.llmModel, llm.model),
         ),
       )
       .orderBy(desc(analyses.createdAt))
@@ -61,7 +66,7 @@ export async function POST(req: Request) {
 
   let analysisId: string;
   try {
-    analysisId = await enqueueAnalysis(doc.id);
+    analysisId = await enqueueAnalysis(doc.id, llm.provider, llm.model);
   } catch {
     return NextResponse.json({ message: 'Failed to create analysis' }, { status: 500 });
   }
@@ -85,5 +90,5 @@ export async function POST(req: Request) {
     new Promise((resolve) => setTimeout(resolve, 800)),
   ]);
 
-  return NextResponse.json({ analysisId });
+  return NextResponse.json({ analysisId, llm });
 }

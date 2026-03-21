@@ -34,6 +34,8 @@ export const analyses = pgTable('analyses', {
   id: uuid('id').primaryKey().defaultRandom(),
   documentId: uuid('document_id').notNull().references(() => documents.id, { onDelete: 'cascade' }),
   status: varchar('status', { length: 50 }).notNull().default('pending'),
+  llmProvider: varchar('llm_provider', { length: 32 }).notNull().default('openai'),
+  llmModel: varchar('llm_model', { length: 128 }).notNull().default('gpt-4.1-mini'),
   attemptCount: integer('attempt_count').notNull().default(0),
   riskScore: integer('risk_score'),
   summary: text('summary'),

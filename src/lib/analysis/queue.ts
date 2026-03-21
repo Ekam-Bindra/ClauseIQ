@@ -91,10 +91,10 @@ export async function processOnePendingAnalysis(): Promise<{ processed: boolean;
   return { processed: true, analysisId, requeued, exhausted };
 }
 
-export async function enqueueAnalysis(documentId: string): Promise<string> {
+export async function enqueueAnalysis(documentId: string, llmProvider: string, llmModel: string): Promise<string> {
   const [analysis] = await db
     .insert(analyses)
-    .values({ documentId, status: 'pending', updatedAt: new Date() })
+    .values({ documentId, status: 'pending', llmProvider, llmModel, updatedAt: new Date() })
     .returning({ id: analyses.id });
   if (!analysis?.id) throw new Error('Failed to create analysis');
   return analysis.id;

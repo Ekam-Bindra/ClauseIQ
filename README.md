@@ -18,7 +18,8 @@ Contract risk checker: upload PDF/DOCX, get risk score, flagged clauses, and neg
    - `DATABASE_URL` (Supabase connection string)
    - `NEXTAUTH_URL`, `NEXTAUTH_SECRET`
    - `S3_*` or R2 credentials
-   - `OPENAI_API_KEY`
+   - At least one LLM key: `OPENAI_API_KEY` or `CLAUDE_API_KEY` or `GEMINI_API_KEY` or `CUSTOM_LLM_API_KEY` or `OPENROUTER_API_KEY`
+   - Optional if using other model families: `CLAUDE_API_KEY`, `GEMINI_API_KEY`, or `CUSTOM_LLM_API_KEY` (+ compatible base URL)
    - `STRIPE_*` (optional for billing)
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (optional for Google login)
 
@@ -28,7 +29,10 @@ Contract risk checker: upload PDF/DOCX, get risk score, flagged clauses, and neg
    npx drizzle-kit generate
    npx drizzle-kit push:pg --config=drizzle.config.ts
    ```
-   If you are applying changes manually, run `drizzle/0001_add_analysis_queue_fields.sql` on your Postgres DB.
+   If you are applying changes manually, run:
+   - `drizzle/0001_add_analysis_queue_fields.sql`
+   - `drizzle/0002_add_analysis_llm_selection.sql`
+   on your Postgres DB.
 
 3. Run dev server:
    ```bash
@@ -117,6 +121,7 @@ Use `?dryRun=1` to preview counts without deletion.
 ## Product spec
 
 See [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) for locked product decisions and architecture.
+Developer architecture and feature overview: [docs/DEVELOPER_OVERVIEW.md](docs/DEVELOPER_OVERVIEW.md).
 Deployment checklist and production launch steps: [docs/DEPLOYMENT_RUNBOOK.md](docs/DEPLOYMENT_RUNBOOK.md).
 ## Optional Google login
 

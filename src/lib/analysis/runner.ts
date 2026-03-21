@@ -86,7 +86,10 @@ export async function runAnalysisJob(analysisId: string): Promise<void> {
 
   let clauseFindings: Array<{ clauseType: string; riskLevel: string; evidence: string; explanation: string; negotiationSuggestion: string; page?: number }>;
   try {
-    clauseFindings = await detectClauses(text);
+    clauseFindings = await detectClauses(text, {
+      provider: row.llmProvider ?? 'openai',
+      model: row.llmModel ?? undefined,
+    });
   } catch (e) {
     const { logError } = await import('@/lib/logger');
     logError('Clause detection failed', { analysisId, error: String(e) });

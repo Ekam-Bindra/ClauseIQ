@@ -9,11 +9,18 @@ function has(value?: string | null): boolean {
 }
 
 export function getPreflightChecks() {
+  const hasAnyLlmKey =
+    has(process.env.OPENAI_API_KEY) ||
+    has(process.env.CLAUDE_API_KEY) ||
+    has(process.env.GEMINI_API_KEY) ||
+    has(process.env.CUSTOM_LLM_API_KEY) ||
+    has(process.env.OPENROUTER_API_KEY);
+
   const checks: Check[] = [
     { key: 'DATABASE_URL', ok: has(process.env.DATABASE_URL), detail: 'Postgres connection string' },
     { key: 'NEXTAUTH_SECRET', ok: has(process.env.NEXTAUTH_SECRET), detail: 'Session signing secret' },
     { key: 'S3_BUCKET', ok: has(process.env.S3_BUCKET), detail: 'Object storage bucket' },
-    { key: 'OPENAI_API_KEY', ok: has(process.env.OPENAI_API_KEY), detail: 'LLM provider key' },
+    { key: 'LLM_PROVIDER_KEY', ok: hasAnyLlmKey, detail: 'At least one LLM provider key configured' },
     { key: 'CRON_SECRET', ok: has(process.env.CRON_SECRET), detail: 'Cron/admin route secret' },
     { key: 'STRIPE_SECRET_KEY', ok: has(process.env.STRIPE_SECRET_KEY), detail: 'Stripe secret key' },
     { key: 'STRIPE_WEBHOOK_SECRET', ok: has(process.env.STRIPE_WEBHOOK_SECRET), detail: 'Stripe webhook secret' },

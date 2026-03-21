@@ -11,7 +11,7 @@ Set required environment variables:
 - `NEXTAUTH_SECRET`
 - `ADMIN_EMAILS`
 - `S3_BUCKET` (+ provider credentials)
-- `OPENAI_API_KEY`
+- at least one LLM provider key: `OPENAI_API_KEY` or `CLAUDE_API_KEY` or `GEMINI_API_KEY` or `CUSTOM_LLM_API_KEY` or `OPENROUTER_API_KEY`
 - `CRON_SECRET`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
@@ -45,6 +45,7 @@ If needed, apply queue migration manually:
 
 ```sql
 \i drizzle/0001_add_analysis_queue_fields.sql
+\i drizzle/0002_add_analysis_llm_selection.sql
 ```
 
 ## 3) Pre-release gate

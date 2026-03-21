@@ -3,6 +3,17 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
+type LlmProvider = 'openai' | 'claude' | 'gemini' | 'other';
+
+const MODEL_PRESETS: Array<{ provider: LlmProvider; model: string; label: string }> = [
+  { provider: 'openai', model: 'gpt-4.1-mini', label: 'GPT-4.1 mini' },
+  { provider: 'openai', model: 'gpt-4.1', label: 'GPT-4.1' },
+  { provider: 'claude', model: 'anthropic/claude-3.5-sonnet', label: 'Claude 3.5 Sonnet' },
+  { provider: 'claude', model: 'anthropic/claude-3.5-haiku', label: 'Claude 3.5 Haiku' },
+  { provider: 'gemini', model: 'google/gemini-2.0-flash-001', label: 'Gemini 2.0 Flash' },
+  { provider: 'gemini', model: 'google/gemini-1.5-pro', label: 'Gemini 1.5 Pro' },
+];
+
 const ALLOWED_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 const ALLOWED_EXT = ['.pdf', '.docx'];
 const DEFAULT_MAX_MB = 5;
@@ -21,7 +32,16 @@ export function UploadForm() {
   const [playbook, setPlaybook] = useState('startup');
   const [thresholdHigh, setThresholdHigh] = useState(70);
   const [thresholdMedium, setThresholdMedium] = useState(40);
+  const [llmProvider, setLlmProvider] = useState<LlmProvider>('openai');
+  const [llmModel, setLlmModel] = useState('gpt-4.1-mini');
   const router = useRouter();
+
+  const providerOptions: Array<{ value: LlmProvider; label: string }> = [
+    { value: 'openai', label: 'GPT (OpenAI)' },
+    { value: 'claude', label: 'Claude' },
+    { value: 'gemini', label: 'Gemini' },
+    { value: 'other', label: 'Other model' },
+  ];
 
   useEffect(() => {
     fetch('/api/me')
@@ -103,6 +123,10 @@ export function UploadForm() {
             playbook,
             thresholdHigh,
             thresholdMedium,
+            llm: {
+              provider: llmProvider,
+              model: llmModel,
+            },
           },
         }),
       });
@@ -115,6 +139,8 @@ export function UploadForm() {
         playbook,
         thresholdHigh: String(thresholdHigh),
         thresholdMedium: String(thresholdMedium),
+        llmProvider,
+        llmModel,
       });
       router.push(`/dashboard/analysis/${analysisId}?${qs.toString()}`);
     } catch (err) {
@@ -175,6 +201,37 @@ export function UploadForm() {
             onChange={(e) => setThresholdMedium(Number(e.target.value))}
             className="input-field"
           />
+        </label>
+      </div>
+      <div className="surface-card-soft p-4 grid md:grid-cols-2 gap-3">
+        <label className="text-sm">
+          <span className="block text-subtle mb-1">AI bot</span>
+          <select
+            value={llmProvider}
+            onChange={(e) => {
+              const nextProvider = e.target.value as LlmProvider;
+              setLlmProvider(nextProvider);
+              const preset = MODEL_PRESETS.find((item) => item.provider === nextProvider);
+              if (preset) setLlmModel(preset.model);
+            }}
+            className="input-field"
+          >
+            {providerOptions.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="block text-subtle mb-1">Model ID</span>
+          <input
+            value={llmModel}
+            onChange={(e) => setLlmModel(e.target.value)}
+            className="input-field"
+            placeholder="gpt-4.1-mini"
+          />
+          <span className="mt-1 block text-xs text-subtle">
+            Tip: use a provider-compatible model id (for example `anthropic/claude-3.5-sonnet`).
+          </span>
         </label>
       </div>
       <div

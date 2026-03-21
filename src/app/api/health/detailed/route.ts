@@ -17,7 +17,12 @@ export async function GET() {
 
   const checks = {
     db: dbOk,
-    openai: has(process.env.OPENAI_API_KEY),
+    llm:
+      has(process.env.OPENAI_API_KEY) ||
+      has(process.env.CLAUDE_API_KEY) ||
+      has(process.env.GEMINI_API_KEY) ||
+      has(process.env.CUSTOM_LLM_API_KEY) ||
+      has(process.env.OPENROUTER_API_KEY),
     storage: has(process.env.S3_BUCKET),
     auth: has(process.env.NEXTAUTH_SECRET),
     stripe: has(process.env.STRIPE_SECRET_KEY) && has(process.env.STRIPE_WEBHOOK_SECRET),

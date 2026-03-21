@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { z } from 'zod';
+import { LlmProvider, normalizeSelection } from '@/lib/analysis/model-selection';
 
 const CLAUSE_TYPES = [
   'termination',
@@ -76,7 +77,6 @@ const REQUEST_TIMEOUT_MS = Math.max(3000, parseInt(process.env.ANALYSIS_LLM_TIME
 const LLM_MAX_RETRIES = Math.max(0, parseInt(process.env.ANALYSIS_LLM_MAX_RETRIES ?? '2', 10));
 const LLM_RETRY_BACKOFF_MS = Math.max(100, parseInt(process.env.ANALYSIS_LLM_RETRY_BACKOFF_MS ?? '600', 10));
 const PRIMARY_MODEL = process.env.OPENAI_MODEL_PRIMARY ?? process.env.OPENAI_MODEL ?? 'gpt-4.1-mini';
-const SYNTHESIS_MODEL = process.env.OPENAI_MODEL_SYNTHESIS ?? PRIMARY_MODEL;
 const SYNTHESIS_ENABLED = (process.env.ANALYSIS_SYNTHESIS_ENABLED ?? 'true').toLowerCase() === 'true';
 const SYNTHESIS_TEXT_MAX = Math.max(2000, parseInt(process.env.ANALYSIS_SYNTHESIS_TEXT_MAX_CHARS ?? '18000', 10));
 
@@ -112,9 +112,9 @@ const CRITICAL_KEYWORDS: Record<(typeof CRITICAL_TYPES)[number], string[]> = {
   governing_law_venue: ['governing law', 'venue', 'jurisdiction'],
 };
 
-function shouldUseMockAnalysis(): boolean {
+function shouldUseMockAnalysis(apiKey?: string): boolean {
   if ((process.env.MOCK_ANALYSIS_MODE ?? '').toLowerCase() === 'true') return true;
-  const key = process.env.OPENAI_API_KEY ?? '';
+  const key = apiKey ?? process.env.OPENAI_API_KEY ?? '';
   if (!key) return true;
   if (key.trim() === 'sk-...') return true;
   return false;
@@ -229,10 +229,10 @@ function mapFindings(rawFindings: z.infer<typeof findingSchema>[]): ClauseFindin
   }));
 }
 
-async function detectChunk(openai: OpenAI, chunk: string, index: number, total: number): Promise<ClauseFinding[]> {
+async function detectChunk(openai: OpenAI, model: string, chunk: string, index: number, total: number): Promise<ClauseFinding[]> {
   const response = await withRetry(() => openai.chat.completions.create(
     {
-      model: PRIMARY_MODEL,
+      model,
       messages: [
         { role: 'system', content: PRIMARY_SYSTEM_PROMPT },
         {
@@ -272,7 +272,7 @@ function injectCriticalMissingFindings(text: string, findings: ClauseFinding[]):
   return [...findings, ...injected];
 }
 
-async function synthesizeFindings(openai: OpenAI, text: string, findings: ClauseFinding[]): Promise<ClauseFinding[]> {
+async function synthesizeFindings(openai: OpenAI, synthesisModel: string, text: string, findings: ClauseFinding[]): Promise<ClauseFinding[]> {
   const synthesisPayload = {
     allowed_clause_types: CLAUSE_TYPES,
     critical_clause_types: CRITICAL_TYPES,
@@ -281,7 +281,7 @@ async function synthesizeFindings(openai: OpenAI, text: string, findings: Clause
   };
   const response = await withRetry(() => openai.chat.completions.create(
     {
-      model: SYNTHESIS_MODEL,
+      model: synthesisModel,
       messages: [
         { role: 'system', content: SYNTHESIS_SYSTEM_PROMPT },
         { role: 'user', content: JSON.stringify(synthesisPayload) },
@@ -297,18 +297,62 @@ async function synthesizeFindings(openai: OpenAI, text: string, findings: Clause
   return mapFindings(parsed.findings);
 }
 
-export async function detectClauses(text: string): Promise<ClauseFinding[]> {
-  if (shouldUseMockAnalysis()) {
+function getProviderSettings(provider: LlmProvider): { apiKey: string; baseURL?: string } {
+  switch (provider) {
+    case 'claude':
+      return {
+        apiKey: process.env.CLAUDE_API_KEY ?? process.env.OPENROUTER_API_KEY ?? '',
+        baseURL: process.env.CLAUDE_BASE_URL ?? process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
+      };
+    case 'gemini':
+      return {
+        apiKey: process.env.GEMINI_API_KEY ?? process.env.OPENROUTER_API_KEY ?? '',
+        baseURL: process.env.GEMINI_BASE_URL ?? process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
+      };
+    case 'other':
+      return {
+        apiKey: process.env.CUSTOM_LLM_API_KEY ?? process.env.OPENROUTER_API_KEY ?? process.env.OPENAI_API_KEY ?? '',
+        baseURL: process.env.CUSTOM_LLM_BASE_URL ?? process.env.OPENROUTER_BASE_URL ?? process.env.OPENAI_BASE_URL ?? 'https://openrouter.ai/api/v1',
+      };
+    case 'openai':
+    default:
+      return {
+        apiKey: process.env.OPENAI_API_KEY ?? '',
+        baseURL: process.env.OPENAI_BASE_URL,
+      };
+  }
+}
+
+function getProviderSynthesisModel(provider: LlmProvider, primaryModel: string): string {
+  if (provider === 'claude') return process.env.CLAUDE_MODEL_SYNTHESIS ?? primaryModel;
+  if (provider === 'gemini') return process.env.GEMINI_MODEL_SYNTHESIS ?? primaryModel;
+  if (provider === 'other') return process.env.CUSTOM_LLM_MODEL_SYNTHESIS ?? primaryModel;
+  return process.env.OPENAI_MODEL_SYNTHESIS ?? primaryModel;
+}
+
+export async function detectClauses(
+  text: string,
+  requestedLlm?: { provider?: unknown; model?: unknown },
+): Promise<ClauseFinding[]> {
+  const selected = normalizeSelection(requestedLlm);
+  const providerSettings = getProviderSettings(selected.provider);
+  const primaryModel = selected.model || PRIMARY_MODEL;
+  const synthesisModel = getProviderSynthesisModel(selected.provider, primaryModel);
+
+  if (shouldUseMockAnalysis(providerSettings.apiKey)) {
     return injectCriticalMissingFindings(text, mockDetectClauses(text));
   }
 
-  const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  const openai = new OpenAI({
+    apiKey: providerSettings.apiKey,
+    baseURL: providerSettings.baseURL,
+  });
   const chunks = splitIntoChunks(text);
   const allFindings: ClauseFinding[] = [];
   for (let i = 0; i < chunks.length; i += CHUNK_CONCURRENCY) {
     const group = chunks.slice(i, i + CHUNK_CONCURRENCY);
     const groupResults = await Promise.allSettled(
-      group.map((chunk, offset) => detectChunk(openai, chunk, i + offset, chunks.length)),
+      group.map((chunk, offset) => detectChunk(openai, primaryModel, chunk, i + offset, chunks.length)),
     );
     for (const result of groupResults) {
       if (result.status === 'fulfilled') {
@@ -323,7 +367,7 @@ export async function detectClauses(text: string): Promise<ClauseFinding[]> {
   if (!SYNTHESIS_ENABLED) return mergeFindings(enriched);
 
   try {
-    const synthesized = await synthesizeFindings(openai, text, enriched);
+    const synthesized = await synthesizeFindings(openai, synthesisModel, text, enriched);
     return mergeFindings(injectCriticalMissingFindings(text, synthesized));
   } catch {
     return mergeFindings(enriched);

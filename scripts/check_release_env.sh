@@ -7,7 +7,6 @@ NEXTAUTH_URL
 NEXTAUTH_SECRET
 ADMIN_EMAILS
 S3_BUCKET
-OPENAI_API_KEY
 CRON_SECRET
 STRIPE_SECRET_KEY
 STRIPE_WEBHOOK_SECRET
@@ -26,6 +25,21 @@ for var in $required_vars; do
     echo "OK: $var"
   fi
 done
+
+llm_ok=0
+for var in OPENAI_API_KEY CLAUDE_API_KEY GEMINI_API_KEY CUSTOM_LLM_API_KEY OPENROUTER_API_KEY; do
+  value=$(eval "printf '%s' \"\${$var-}\"")
+  if [ -n "$value" ]; then
+    llm_ok=1
+    break
+  fi
+done
+if [ "$llm_ok" -eq 1 ]; then
+  echo "OK: LLM_PROVIDER_KEY"
+else
+  echo "MISSING: LLM_PROVIDER_KEY (set one of OPENAI_API_KEY, CLAUDE_API_KEY, GEMINI_API_KEY, CUSTOM_LLM_API_KEY, OPENROUTER_API_KEY)"
+  missing=$((missing + 1))
+fi
 
 echo ""
 echo "Optional (recommended) variables:"
