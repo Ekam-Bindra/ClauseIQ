@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 type LlmProvider = 'openai' | 'claude' | 'gemini' | 'other';
@@ -23,6 +23,72 @@ function getExtension(name: string): string {
   return i === -1 ? '' : name.slice(i).toLowerCase();
 }
 
+function formatFileSize(size: number): string {
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function UploadCloudIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7" aria-hidden="true">
+      <path
+        d="M8.5 18.5h7.25a3.75 3.75 0 0 0 .24-7.49A5.5 5.5 0 0 0 5.9 9.42a3.5 3.5 0 0 0 2.6 9.08Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="m12 7.75 2.5 2.5M12 7.75l-2.5 2.5M12 7.75V15"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function DocumentIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
+      <path
+        d="M8.5 3.75h5.5l4 4v11a1.75 1.75 0 0 1-1.75 1.75h-7.5A1.75 1.75 0 0 1 7 18.75v-13A2 2 0 0 1 8.5 3.75Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M14 3.75v4h4M9.75 12h4.5M9.75 15.5h4.5"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ChevronIcon({ open }: { open: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`h-5 w-5 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+      aria-hidden="true"
+    >
+      <path
+        d="m6.75 9.75 5.25 5.25 5.25-5.25"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function UploadForm() {
   const [drag, setDrag] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -34,6 +100,7 @@ export function UploadForm() {
   const [thresholdMedium, setThresholdMedium] = useState(40);
   const [llmProvider, setLlmProvider] = useState<LlmProvider>('openai');
   const [llmModel, setLlmModel] = useState('gpt-4.1-mini');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const router = useRouter();
 
   const providerOptions: Array<{ value: LlmProvider; label: string }> = [
@@ -54,10 +121,12 @@ export function UploadForm() {
   }, []);
 
   const validate = useCallback((f: File): string | null => {
-    if (!ALLOWED_TYPES.includes(f.type) && !ALLOWED_EXT.includes(getExtension(f.name)))
+    if (!ALLOWED_TYPES.includes(f.type) && !ALLOWED_EXT.includes(getExtension(f.name))) {
       return 'Only PDF and DOCX files are allowed.';
-    if (f.size > maxMb * 1024 * 1024)
+    }
+    if (f.size > maxMb * 1024 * 1024) {
       return `File must be under ${maxMb} MB.`;
+    }
     return null;
   }, [maxMb]);
 
@@ -151,97 +220,36 @@ export function UploadForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid sm:grid-cols-3 gap-2">
-        <div className="surface-card-soft p-3 text-sm">
-          <div className="font-semibold mb-1">1. Upload</div>
-          <div className="text-subtle">Drop your lease, MSA, or services contract.</div>
-        </div>
-        <div className="surface-card-soft p-3 text-sm">
-          <div className="font-semibold mb-1">2. Analyze</div>
-          <div className="text-subtle">AI scores risk and detects risky clauses.</div>
-        </div>
-        <div className="surface-card-soft p-3 text-sm">
-          <div className="font-semibold mb-1">3. Review</div>
-          <div className="text-subtle">See line-level references and recommendations.</div>
-        </div>
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <div className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--accent-strong)' }}>
+          Start analysis
+        </p>
+        <h2 className="text-2xl font-semibold tracking-tight sm:text-[2rem]">Upload a contract for review</h2>
+        <p className="text-sm leading-6 text-subtle md:text-[0.96rem]">
+          Choose a playbook, upload the agreement, and generate a line-level contract analysis.
+        </p>
       </div>
-      <div className="surface-card-soft p-4 grid md:grid-cols-3 gap-3">
-        <label className="text-sm">
-          <span className="block text-subtle mb-1">Playbook</span>
-          <select
-            value={playbook}
-            onChange={(e) => setPlaybook(e.target.value)}
-            className="input-field"
-          >
-            <option value="startup">Startup GTM</option>
-            <option value="freelancer">Freelancer Defense</option>
-            <option value="agency">Agency Margin Guard</option>
-            <option value="procurement">Procurement Safety</option>
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="block text-subtle mb-1">Deal-breaker high score</span>
-          <input
-            type="number"
-            min={40}
-            max={95}
-            value={thresholdHigh}
-            onChange={(e) => setThresholdHigh(Number(e.target.value))}
-            className="input-field"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="block text-subtle mb-1">Medium risk score</span>
-          <input
-            type="number"
-            min={20}
-            max={80}
-            value={thresholdMedium}
-            onChange={(e) => setThresholdMedium(Number(e.target.value))}
-            className="input-field"
-          />
-        </label>
-      </div>
-      <div className="surface-card-soft p-4 grid md:grid-cols-2 gap-3">
-        <label className="text-sm">
-          <span className="block text-subtle mb-1">AI bot</span>
-          <select
-            value={llmProvider}
-            onChange={(e) => {
-              const nextProvider = e.target.value as LlmProvider;
-              setLlmProvider(nextProvider);
-              const preset = MODEL_PRESETS.find((item) => item.provider === nextProvider);
-              if (preset) setLlmModel(preset.model);
-            }}
-            className="input-field"
-          >
-            {providerOptions.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="block text-subtle mb-1">Model ID</span>
-          <input
-            value={llmModel}
-            onChange={(e) => setLlmModel(e.target.value)}
-            className="input-field"
-            placeholder="gpt-4.1-mini"
-          />
-          <span className="mt-1 block text-xs text-subtle">
-            Tip: use a provider-compatible model id (for example `anthropic/claude-3.5-sonnet`).
-          </span>
-        </label>
-      </div>
+
+      <label className="block text-sm">
+        <span className="mb-2 block font-medium">Playbook</span>
+        <select
+          value={playbook}
+          onChange={(e) => setPlaybook(e.target.value)}
+          className="input-field min-h-[52px]"
+        >
+          <option value="startup">Startup GTM</option>
+          <option value="freelancer">Freelancer Defense</option>
+          <option value="agency">Agency Margin Guard</option>
+          <option value="procurement">Procurement Safety</option>
+        </select>
+      </label>
+
       <div
         onDrop={onDrop}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
-        className={`border-2 border-dashed rounded-2xl p-8 text-center transition-colors ${
-          drag ? 'bg-teal-50/70 dark:bg-teal-900/20' : ''
-        }`}
-        style={{ borderColor: drag ? 'var(--accent)' : 'var(--border)', background: drag ? 'var(--accent-soft)' : 'var(--surface-soft)' }}
+        className={`upload-dropzone ${drag ? 'upload-dropzone-active' : ''}`}
       >
         <input
           type="file"
@@ -250,34 +258,177 @@ export function UploadForm() {
           className="hidden"
           id="file-upload"
         />
-        <label htmlFor="file-upload" className="cursor-pointer block">
-          <span className="text-subtle">
-            Drag and drop your contract here, or <span className="font-semibold" style={{ color: 'var(--accent)' }}>browse</span>
+        <label htmlFor="file-upload" className="block cursor-pointer">
+          <span
+            className="mx-auto flex h-16 w-16 items-center justify-center rounded-[1.35rem]"
+            style={{
+              background: 'color-mix(in oklab, var(--accent-soft) 68%, var(--surface) 32%)',
+              color: 'var(--accent-strong)',
+            }}
+          >
+            <UploadCloudIcon />
           </span>
-          <p className="mt-1 text-sm text-subtle">PDF or DOCX, max {maxMb} MB</p>
-        </label>
-        {file && (
-          <p className="mt-3 text-sm font-medium">
-            Selected: {file.name}
-          </p>
-        )}
-      </div>
-      {error && <p className="text-sm" style={{ color: 'var(--danger)' }}>{error}</p>}
-      {loading && (
-        <div className="surface-card-soft p-3">
-          <div className="h-2 w-full rounded-full bg-white/60 dark:bg-zinc-900/40 overflow-hidden">
-            <div className="h-full w-1/2 animate-pulse" style={{ background: 'var(--accent)' }} />
+          <div className="mt-5 space-y-2">
+            <p className="text-xl font-semibold tracking-tight md:text-2xl">Drag and drop your contract</p>
+            <p className="text-base text-subtle">
+              or <span className="font-semibold" style={{ color: 'var(--accent)' }}>browse from your device</span>
+            </p>
+            <p className="mx-auto max-w-md text-sm leading-6 text-subtle">
+              ClauseGuard extracts clauses, flags risk, and prepares negotiation guidance.
+            </p>
           </div>
-          <p className="mt-2 text-xs text-subtle">Uploading and queueing analysis…</p>
+        </label>
+      </div>
+
+      {file && (
+        <div className="upload-meta-row">
+          <div className="flex items-center gap-3">
+            <span
+              className="flex h-10 w-10 items-center justify-center rounded-2xl"
+              style={{
+                background: 'color-mix(in oklab, var(--accent-soft) 64%, var(--surface) 36%)',
+                color: 'var(--accent-strong)',
+              }}
+            >
+              <DocumentIcon />
+            </span>
+            <div>
+              <p className="text-sm font-semibold">{file.name}</p>
+              <p className="text-xs text-subtle">{formatFileSize(file.size)} ready for analysis</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFile(null)}
+            className="text-sm font-medium transition-colors hover:opacity-80"
+            style={{ color: 'var(--accent-strong)' }}
+          >
+            Remove
+          </button>
         </div>
       )}
+
+      <div className="flex flex-wrap gap-2 text-xs font-medium text-subtle">
+        <span className="pill">PDF or DOCX</span>
+        <span
+          className="inline-flex items-center rounded-full px-3 py-1"
+          style={{
+            background: 'color-mix(in oklab, var(--surface-soft) 86%, var(--surface) 14%)',
+            border: '1px solid color-mix(in oklab, var(--border) 76%, transparent)',
+          }}
+        >
+          Max {maxMb} MB
+        </span>
+      </div>
+
+      {error && (
+        <div
+          className="rounded-2xl px-4 py-3 text-sm"
+          style={{
+            background: 'color-mix(in oklab, var(--danger) 10%, var(--surface) 90%)',
+            border: '1px solid color-mix(in oklab, var(--danger) 26%, transparent)',
+            color: 'var(--danger)',
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {loading && (
+        <div className="advanced-panel">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-white/60 dark:bg-zinc-900/40">
+            <div className="h-full w-1/2 animate-pulse rounded-full" style={{ background: 'var(--accent)' }} />
+          </div>
+          <p className="mt-3 text-xs text-subtle">Uploading and starting analysis…</p>
+        </div>
+      )}
+
       <button
         type="submit"
         disabled={!file || loading}
-        className="btn-primary"
+        className="btn-primary-hero"
       >
-        {loading ? 'Uploading & starting analysis…' : 'Analyze contract'}
+        {loading ? 'Uploading and starting analysis…' : 'Analyze contract'}
       </button>
+
+      <div className="space-y-3">
+        <button
+          type="button"
+          aria-expanded={advancedOpen}
+          aria-controls="advanced-analysis-options"
+          onClick={() => setAdvancedOpen((current) => !current)}
+          className="upload-meta-row w-full text-left transition-colors hover:opacity-95"
+        >
+          <div>
+            <p className="text-sm font-semibold">Advanced analysis options</p>
+            <p className="mt-1 text-xs leading-5 text-subtle">Thresholds, AI provider, and model configuration.</p>
+          </div>
+          <span className="text-subtle">
+            <ChevronIcon open={advancedOpen} />
+          </span>
+        </button>
+
+        {advancedOpen && (
+          <div id="advanced-analysis-options" className="advanced-panel">
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-2 block font-medium">Deal-breaker high score</span>
+                <input
+                  type="number"
+                  min={40}
+                  max={95}
+                  value={thresholdHigh}
+                  onChange={(e) => setThresholdHigh(Number(e.target.value))}
+                  className="input-field min-h-[52px]"
+                />
+              </label>
+
+              <label className="block text-sm">
+                <span className="mb-2 block font-medium">Medium risk score</span>
+                <input
+                  type="number"
+                  min={20}
+                  max={80}
+                  value={thresholdMedium}
+                  onChange={(e) => setThresholdMedium(Number(e.target.value))}
+                  className="input-field min-h-[52px]"
+                />
+              </label>
+
+              <label className="block text-sm">
+                <span className="mb-2 block font-medium">AI bot</span>
+                <select
+                  value={llmProvider}
+                  onChange={(e) => {
+                    const nextProvider = e.target.value as LlmProvider;
+                    setLlmProvider(nextProvider);
+                    const preset = MODEL_PRESETS.find((item) => item.provider === nextProvider);
+                    if (preset) setLlmModel(preset.model);
+                  }}
+                  className="input-field min-h-[52px]"
+                >
+                  {providerOptions.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-sm">
+                <span className="mb-2 block font-medium">Model ID</span>
+                <input
+                  value={llmModel}
+                  onChange={(e) => setLlmModel(e.target.value)}
+                  className="input-field min-h-[52px]"
+                  placeholder="gpt-4.1-mini"
+                />
+                <span className="mt-2 block text-xs leading-5 text-subtle">
+                  Tip: use a provider-compatible model id, for example `anthropic/claude-3.5-sonnet`.
+                </span>
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
     </form>
   );
 }

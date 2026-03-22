@@ -10,9 +10,16 @@ function NavLink({ href, label, pathname }: { href: string; label: string; pathn
   return (
     <Link
       href={href}
-      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-        active ? 'surface-card-soft' : 'text-subtle hover:opacity-90'
+      className={`rounded-full px-4 py-2 text-sm font-medium transition-all ${
+        active ? 'shadow-sm' : 'text-subtle hover:opacity-90'
       }`}
+      style={active ? {
+        background: 'color-mix(in oklab, var(--surface) 68%, var(--accent-soft) 32%)',
+        border: '1px solid color-mix(in oklab, var(--accent) 28%, var(--border) 72%)',
+        color: 'var(--foreground)',
+      } : {
+        background: 'transparent',
+      }}
     >
       {label}
     </Link>
@@ -22,12 +29,18 @@ function NavLink({ href, label, pathname }: { href: string; label: string; pathn
 export function DashboardNav({ user, isAdmin }: { user: User; isAdmin?: boolean }) {
   const pathname = usePathname();
   return (
-    <header className="border-b" style={{ borderColor: 'var(--border)' }}>
-      <div className="container-standard py-4 flex items-center justify-between gap-4">
-        <Link href="/dashboard" className="font-semibold text-lg tracking-tight">
+    <header
+      className="border-b backdrop-blur"
+      style={{
+        borderColor: 'var(--border)',
+        background: 'color-mix(in oklab, var(--background) 82%, var(--surface) 18%)',
+      }}
+    >
+      <div className="container-standard flex items-center justify-between gap-4 py-4 md:py-5">
+        <Link href="/dashboard" className="text-lg font-semibold tracking-tight md:text-xl">
           ClauseGuard
         </Link>
-        <nav className="flex items-center gap-2 flex-wrap justify-end">
+        <nav className="flex flex-wrap items-center justify-end gap-2 md:gap-2.5">
           <NavLink href="/dashboard" label="Upload" pathname={pathname} />
           <NavLink href="/dashboard/history" label="History" pathname={pathname} />
           <NavLink href="/dashboard/compare" label="Compare" pathname={pathname} />
@@ -35,11 +48,20 @@ export function DashboardNav({ user, isAdmin }: { user: User; isAdmin?: boolean 
           {isAdmin && (
             <NavLink href="/dashboard/ops" label="Ops" pathname={pathname} />
           )}
-          <span className="text-xs text-subtle hidden md:inline">{user.email}</span>
+          <span
+            className="hidden rounded-full px-3 py-2 text-xs font-medium md:inline"
+            style={{
+              background: 'color-mix(in oklab, var(--surface-soft) 88%, transparent)',
+              border: '1px solid color-mix(in oklab, var(--border) 76%, transparent)',
+              color: 'var(--muted)',
+            }}
+          >
+            {user.email}
+          </span>
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: '/' })}
-            className="btn-secondary text-sm px-3 py-2"
+            className="btn-secondary rounded-full px-4 py-2 text-sm"
           >
             Sign out
           </button>
