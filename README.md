@@ -1,132 +1,196 @@
-# ClauseIQ (ClauseGuard)
+<div align="center">
 
-Contract risk checker: upload PDF/DOCX, get risk score, flagged clauses, and negotiation bullets. Not legal advice.
+# ⚖️ ClauseIQ
 
-## Stack
+### AI-powered contract risk analysis — upload a contract, understand the risk in seconds.
 
-- **Frontend**: Next.js 14 (App Router), React, Tailwind
-- **Backend**: Next.js API routes, Node
-- **DB**: Postgres (Supabase), Drizzle ORM
-- **Storage**: S3-compatible (AWS S3 or Cloudflare R2)
-- **Auth**: NextAuth.js (credentials)
-- **Social login**: Google OAuth (optional)
-- **Payments**: Stripe (Checkout + Customer Portal + webhooks)
+Upload a **PDF or DOCX**, and ClauseIQ extracts the text, flags risky clauses by severity, computes a normalized **risk score**, and hands you **plain-English negotiation points** — backed by a clause playbook tuned to who you are.
 
-## Setup
+[![Next.js](https://img.shields.io/badge/Next.js-14-000000?logo=next.js&logoColor=white)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![PostgreSQL](https://img.shields.io/badge/Postgres-Drizzle_ORM-4169E1?logo=postgresql&logoColor=white)](https://orm.drizzle.team/)
+[![Stripe](https://img.shields.io/badge/Billing-Stripe-635BFF?logo=stripe&logoColor=white)](https://stripe.com/)
+[![Tests](https://img.shields.io/badge/Tested_with-Vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
 
-1. Copy `.env.example` to `.env.local` and fill in:
-   - `DATABASE_URL` (Supabase connection string)
-   - `NEXTAUTH_URL`, `NEXTAUTH_SECRET`
-   - `S3_*` or R2 credentials
-   - At least one LLM key: `OPENAI_API_KEY` or `CLAUDE_API_KEY` or `GEMINI_API_KEY` or `CUSTOM_LLM_API_KEY` or `OPENROUTER_API_KEY`
-   - Optional if using other model families: `CLAUDE_API_KEY`, `GEMINI_API_KEY`, or `CUSTOM_LLM_API_KEY` (+ compatible base URL)
-   - `STRIPE_*` (optional for billing)
-   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (optional for Google login)
+> ⚠️ **Not legal advice.** ClauseIQ is a decision-support tool, not a substitute for a qualified attorney.
 
-2. Install and run DB migrations:
-   ```bash
-   npm install
-   npx drizzle-kit generate
-   npx drizzle-kit push:pg --config=drizzle.config.ts
-   ```
-   If you are applying changes manually, run:
-   - `drizzle/0001_add_analysis_queue_fields.sql`
-   - `drizzle/0002_add_analysis_llm_selection.sql`
-   on your Postgres DB.
+</div>
 
-3. Run dev server:
-   ```bash
-   npm run dev
-   ```
+---
 
-## Scripts
+## ✨ What it does
 
-- `npm run dev` — start dev server
-- `npm run build` — production build
-- `npm run test:run` — run tests once (Vitest)
-- `npm run test:live` — run live DB smoke tests (requires `DATABASE_URL`)
-- `npm run db:generate` — generate Drizzle migrations
-- `npm run db:migrate` — apply schema to Postgres (`drizzle-kit push:pg`)
-- `npm run db:studio` — open Drizzle Studio
+| | Feature | Detail |
+|---|---|---|
+| 📄 | **Upload & extract** | PDF (`pdf-parse`) and DOCX (`mammoth`) text extraction, with file-size and page-count guards. |
+| 🚦 | **Clause risk flagging** | Each clause is classified by severity — **High / Medium / Low / Missing** — with evidence snippets. |
+| 📊 | **Normalized risk score** | A defensible 0–100 score (High +12, Medium +7, Low +3, Missing +5) with a Low/Medium/High label. |
+| 🧭 | **Clause playbooks** | Risk lens tuned per user type — **startup, freelancer, agency, procurement** — so the same contract is judged in *your* context. |
+| 🛑 | **Deal-breaker alerts** | Surfaces critical clauses that should stop a signature, derived from severity + your playbook. |
+| 🔀 | **Comparison mode** | Compare two contracts side-by-side to spot what changed and what's missing. |
+| ✍️ | **Redline-ready output** | Copy-ready clause rewrites and negotiation bullets you can paste straight into a counter. |
+| 📥 | **PDF export** | Branded report export (plan-gated). |
+| 🕘 | **History & retention** | Every analysis saved to history; documents auto-purged on a retention schedule (free vs. paid). |
+| 💳 | **Billing** | Stripe Checkout, Customer Portal, and webhook-driven plan limits. |
 
-If Node/npm are unavailable locally, run containerized validation:
+---
 
-- `./scripts/validate_build_in_docker.sh`
-- `./scripts/run_live_checks.sh` (spins local Postgres/Redis via Docker compose for live smoke checks)
-- `./scripts/release_ready.sh` (full release gate: tests + build + live smoke)
-- `./scripts/check_release_env.sh` (fails if required production env vars are missing)
-- `./scripts/dev_docker.sh` (stable local dev boot in Docker; clears stale `.next` cache to avoid chunk/module errors)
+## 🏗️ Architecture
 
-## Optional: Sentry
+A single **Next.js 14** application — UI and API routes live in the same codebase — with a **database-backed async analysis pipeline** driven by status transitions and cron-triggered workers.
 
-Set `SENTRY_DSN` and optionally `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` to enable error tracking. Leave unset to disable.
-`src/app/global-error.tsx` is included to capture app-router render errors.
+```
+          ┌──────────────┐      upload (PDF/DOCX)      ┌─────────────────┐
+          │   Browser    │ ──────────────────────────▶ │  /api/upload    │
+          │ (React + TW) │                              │  → S3 / R2      │
+          └──────────────┘                              └────────┬────────┘
+                 ▲                                               │ create job
+                 │ poll GET /api/analysis/:id                    ▼
+                 │                                      ┌─────────────────┐
+                 │                                      │  analyses table │
+                 │                                      │  pending →      │
+                 │                                      │  extracting →   │
+                 │                                      │  analyzing →    │
+                 │                                      │  completed/fail │
+                 │                                      └────────┬────────┘
+        ┌────────┴─────────┐    cron: every minute               │
+        │  Results / Score │◀───────────────────────────┐        ▼
+        │  Findings / PDF  │                    ┌────────────────────────┐
+        └──────────────────┘                    │ dispatch worker        │
+                                                 │ extract → LLM analyze  │
+                                                 │ score → persist        │
+                                                 └────────────────────────┘
+```
 
-## Optional anti-abuse + security
+**Status machine:** `pending → extracting → analyzing → completed | failed`
 
-- Signup supports optional Cloudflare Turnstile:
-  - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
-  - `TURNSTILE_SECRET_KEY`
-- Upload supports optional malware-scan webhook:
-  - `MALWARE_SCAN_WEBHOOK_URL`
-  - `MALWARE_SCAN_WEBHOOK_TOKEN`
-  - `MALWARE_SCAN_FAIL_OPEN`
-- PDF extraction supports optional OCR fallback (for scanned/image PDFs):
-  - `OCRSPACE_API_KEY`
-  - `OCRSPACE_API_URL`
-  - `OCRSPACE_LANGUAGE`
-  - `OCR_MIN_TEXT_CHARS`
+**Scheduled jobs** (`vercel.json` cron):
+- 🔁 Analysis dispatch — every minute
+- 🧹 Retention cleanup — daily at 03:00
 
-## Health and metrics endpoints
+---
 
-- `GET /api/health`: liveness/readiness baseline (DB ping).
-- `GET /api/health/detailed`: dependency checks (DB, auth, storage, Stripe, Redis, cron secret).
-- `GET /api/metrics`: 24h operational metrics (`uploads24h`, `avgAnalysisSeconds24h`, status counts).
-- Internal dashboard ops page: `/dashboard/ops` (only for emails listed in `ADMIN_EMAILS`).
-- Admin API controls:
-  - `POST /api/admin/jobs/analysis/dispatch`
-  - `POST /api/admin/jobs/retention/cleanup`
-  - `GET /api/admin/preflight`
-  (session-authenticated and restricted to `ADMIN_EMAILS`)
+## 🧰 Tech stack
 
-Metrics endpoint auth:
-- `Authorization: Bearer $METRICS_API_KEY` (or `x-metrics-key: $METRICS_API_KEY`)
-- If `METRICS_API_KEY` is unset, access is allowed only outside production.
+| Layer | Technology |
+|---|---|
+| **Framework** | Next.js 14 (App Router), React 18 |
+| **Language** | TypeScript |
+| **Styling** | Tailwind CSS |
+| **Database** | PostgreSQL (Supabase) via Drizzle ORM + drizzle-kit |
+| **Object storage** | S3-compatible (AWS S3 or Cloudflare R2) |
+| **Auth** | NextAuth.js (credentials + optional Google OAuth) |
+| **AI** | OpenAI / Claude / Gemini / OpenRouter / custom OpenAI-compatible endpoints |
+| **Payments** | Stripe (Checkout, Billing Portal, webhooks) |
+| **Extraction** | `pdf-parse`, `mammoth` |
+| **Monitoring** | Sentry (optional) |
+| **Testing** | Vitest (unit + live integration) |
+| **Deploy** | Vercel (cron-driven workers) |
 
-## Durable analysis worker
+---
 
-`POST /api/analyze` now enqueues jobs in the DB (`analyses.status = pending`), and a dispatcher processes pending jobs.
+## 🗂️ Project structure
 
-Run this endpoint from a scheduler (e.g. Vercel Cron) every minute:
+```
+src/
+├── app/
+│   ├── (auth)/             # Sign-in / sign-up routes
+│   ├── dashboard/          # Upload, history, compare, billing, ops
+│   ├── api/                # All backend routes (analysis, stripe, jobs, export…)
+│   ├── privacy/ terms/ disclaimer/   # Legal pages
+│   └── contact/
+├── components/             # UploadForm, DashboardNav, OpsActions…
+├── lib/
+│   ├── analysis/           # extract · clauses · scoring · playbooks ·
+│   │                       #   compare · redlines · queue · runner
+│   ├── db/                 # Drizzle schema & client
+│   ├── security/           # origin checks · upload scanning
+│   └── stripe/             # webhook handler
+└── types/
+drizzle/                    # SQL migrations
+docs/                       # PRODUCT_SPEC · DEPLOYMENT_RUNBOOK · DEVELOPER_OVERVIEW
+```
 
-- `POST /api/jobs/analysis/dispatch?maxJobs=5`
-- Header: `Authorization: Bearer $CRON_SECRET` (or `x-cron-secret: $CRON_SECRET`)
+**Core tables:** `users` · `documents` · `analyses` · `findings` · `subscriptions` · `usage`
 
-The dispatcher includes:
+---
 
-- stale-job requeue for stalled `extracting/analyzing` jobs
-- max-attempt protection (`ANALYSIS_MAX_ATTEMPTS`)
+## 🚀 Getting started
 
-`vercel.json` in this repo includes default cron schedules for both worker and retention cleanup.
+### 1. Configure environment
 
-## Retention cleanup job
+```bash
+cp .env.example .env.local
+```
 
-Run this endpoint from a scheduler (daily recommended):
+Fill in:
 
-- `POST /api/jobs/retention/cleanup`
-- Header: `Authorization: Bearer $CRON_SECRET` (or `x-cron-secret: $CRON_SECRET`)
+- `DATABASE_URL` — Supabase / Postgres connection string
+- `NEXTAUTH_URL`, `NEXTAUTH_SECRET`
+- `S3_*` (or Cloudflare R2) credentials
+- **At least one** LLM key: `OPENAI_API_KEY`, `CLAUDE_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, or `CUSTOM_LLM_API_KEY` (+ compatible base URL)
+- `STRIPE_*` — optional, for billing
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — optional, for Google login
 
-Use `?dryRun=1` to preview counts without deletion.
+### 2. Install & migrate
 
-## Product spec
+```bash
+npm install
+npm run db:generate
+npm run db:migrate
+```
 
-See [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) for locked product decisions and architecture.
-Developer architecture and feature overview: [docs/DEVELOPER_OVERVIEW.md](docs/DEVELOPER_OVERVIEW.md).
-Deployment checklist and production launch steps: [docs/DEPLOYMENT_RUNBOOK.md](docs/DEPLOYMENT_RUNBOOK.md).
-## Optional Google login
+### 3. Run
 
-- Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-- Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` to show Google buttons on login/signup.
-- Add authorized redirect URI in Google Cloud console:
-  - `https://<your-domain>/api/auth/callback/google`
-  - `http://localhost:3000/api/auth/callback/google` for local dev
+```bash
+npm run dev
+```
+
+Open **http://localhost:3000**.
+
+---
+
+## 🧪 Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` / `npm start` | Production build / serve |
+| `npm run lint` | ESLint |
+| `npm test` | Vitest (watch) |
+| `npm run test:run` | Vitest (single run) |
+| `npm run test:live` | Live integration tests (`RUN_LIVE_TESTS=1`) |
+| `npm run db:studio` | Drizzle Studio (browse the DB) |
+
+---
+
+## 🔒 Security & privacy
+
+- **Upload scanning** and **origin/CSRF checks** before any file is processed (`src/lib/security/`).
+- **Plan-enforced limits** on file size, page count, and monthly uploads (`usage` table).
+- **Automatic document retention** — uploads are purged on a schedule that differs by plan.
+- Secrets live only in environment files (`.env.local`), never in the repo.
+
+---
+
+## 📚 Documentation
+
+In-repo deep dives live under [`docs/`](docs/):
+
+- 📘 [`PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) — locked product decisions, schema, rubric
+- 🛠️ [`DEVELOPER_OVERVIEW.md`](docs/DEVELOPER_OVERVIEW.md) — codebase orientation
+- 🚢 [`DEPLOYMENT_RUNBOOK.md`](docs/DEPLOYMENT_RUNBOOK.md) — production deploy steps
+- 🎨 [`THEME_SYSTEM.md`](docs/THEME_SYSTEM.md) — design tokens & theming
+
+---
+
+## ⚖️ Disclaimer
+
+ClauseIQ provides automated, informational risk analysis only. It **does not constitute legal advice**, does not create an attorney–client relationship, and should not be relied upon as a substitute for review by a qualified attorney in your jurisdiction.
+
+---
+
+<div align="center">
+<sub>Built with Next.js, Drizzle, and a healthy distrust of fine print.</sub>
+</div>
