@@ -43,5 +43,8 @@ drizzle/*.sql
 coverage
 .nyc_output
 
+# Local uploaded documents (private user files — never publish)
+.local_storage/
+
 # Misc
 *.pem
